@@ -1,5 +1,5 @@
 /** Mirrors GET/PUT /api/v1/markets (App\Http\Resources\MarketOptionResource). */
-export type AuthorityCode = 'BPJPH' | 'JAKIM' | 'MOIAT' | 'GAC' | 'CICOT' | 'MOPH' | 'SFDA';
+export type AuthorityCode = 'BPJPH' | 'JAKIM' | 'MOIAT' | 'GAC' | 'CICOT' | 'MOPH' | 'SFDA' | 'MUIS';
 
 export interface MarketOption {
   readonly code: AuthorityCode;
@@ -15,6 +15,7 @@ export interface MarketOption {
 export const MARKET_LABELS: Record<AuthorityCode, string> = {
   BPJPH: 'Indonesia · BPJPH', JAKIM: 'Malaysia · JAKIM', MOIAT: 'UAE · MoIAT',
   GAC: 'Gulf · GAC', CICOT: 'Thailand · CICOT', MOPH: 'Qatar · MoPH', SFDA: 'Saudi Arabia · SFDA', // 22 Nov 2026: were shown as bare codes
+  MUIS: 'Singapore · MUIS', // 1 Dec 2026
 };
 
 export function marketLabel(code: AuthorityCode | string | null | undefined): string {
