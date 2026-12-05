@@ -12,7 +12,7 @@ const OPTIONS: MarketOption[] = [
 ];
 
 function setup(markets: { code: string; market: string; authority: string }[], canManage = true) {
-  const api = { list: vi.fn(() => of(OPTIONS)), update: vi.fn(() => of(OPTIONS.map((o) => ({ ...o, selected: true })))) };
+  const api = { choices: vi.fn(() => of({ markets: OPTIONS, allowed: null, plan: '' })), update: vi.fn(() => of(OPTIONS.map((o) => ({ ...o, selected: true })))) };
   TestBed.configureTestingModule({ providers: [{ provide: MarketsApi, useValue: api }] });
   const fixture = TestBed.createComponent(MarketsMenu);
   fixture.componentRef.setInput('markets', markets);
@@ -39,7 +39,7 @@ describe('MarketsMenu', () => {
     await settle(fixture);
     button().click();
     await settle(fixture);
-    expect(api.list).toHaveBeenCalled();
+    expect(api.choices).toHaveBeenCalled();
     const panel = document.querySelector('.markets-menu__body') as HTMLElement;
     expect(panel.textContent).toContain('Malaysia · JAKIM');
     expect(panel.querySelectorAll('mat-checkbox').length).toBe(2);

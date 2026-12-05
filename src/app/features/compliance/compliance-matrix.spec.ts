@@ -162,4 +162,10 @@ describe('ComplianceMatrix', () => {
     expect(heads[2].getAttribute("title")).toBe("Gulf (GAC accreditation) · GAC");
     expect(el.querySelector(".sku")?.textContent).toBe("BS-1");
   });
+
+  it('5 Dec 2026: numbers each row at the start', async () => {
+    const { fixture, el } = await setup();
+    await settle(fixture);
+    expect(Array.from(el.querySelectorAll('[data-test="row-no"]')).map((n) => n.textContent?.trim())).toEqual(['1', '2']);
+  });
 });

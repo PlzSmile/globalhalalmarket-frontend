@@ -11,6 +11,13 @@ export interface MarketOption {
   readonly selected: boolean;
 }
 
+/** 5 Dec 2026: the list plus how many markets the plan allows (null = every market), for the locked rows. */
+export interface MarketChoices {
+  readonly markets: readonly MarketOption[];
+  readonly allowed: number | null;
+  readonly plan: string;
+}
+
 /** 5 Nov 2026 (Bilal): every market is shown with its country, e.g. "Indonesia · BPJPH". */
 export const MARKET_LABELS: Record<AuthorityCode, string> = {
   BPJPH: 'Indonesia · BPJPH', JAKIM: 'Malaysia · JAKIM', MOIAT: 'UAE · MoIAT',

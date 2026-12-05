@@ -27,6 +27,13 @@ describe('MarketsApi', () => {
     expect(result).toEqual([OPTION]);
   });
 
+  it('reads the plan allowance with the list', () => {
+    let result: unknown;
+    api.choices().subscribe((r) => (result = r));
+    backend.expectOne({ method: 'GET', url: '/api/v1/markets' }).flush({ data: [OPTION], meta: { allowed_markets: 2, plan: 'Starter' } });
+    expect(result).toEqual({ markets: [OPTION], allowed: 2, plan: 'Starter' });
+  });
+
   it('saves the chosen authority codes', () => {
     let result: readonly MarketOption[] = [];
     api.update(['BPJPH', 'MOIAT']).subscribe((r) => (result = r));

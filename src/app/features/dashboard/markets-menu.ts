@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MarketsApi } from '../../core/api/markets-api';
-import { MarketOption } from '../../core/models/markets';
+import { MarketChoices, MarketOption } from '../../core/models/markets';
 import { MarketPicker } from '../markets/market-picker';
 
 /** What the dashboard knows about a chosen market (DashboardData.markets). */
@@ -31,8 +31,9 @@ export interface ChosenMarket { readonly code: string; readonly market: string; 
         <p class="markets-menu__title">Your export markets</p>
         @if (failed()) {
           <p class="notice notice--error" role="alert">Markets could not be loaded.</p>
-        } @else if (options(); as list) {
-          <hs-market-picker [markets]="list" [readonly]="!canManage()" (saved)="onSaved($event)" />
+        } @else if (options(); as c) {
+          <!-- 5 Dec 2026 (Bilal): no data notes here (they stay in Settings › Markets). -->
+          <hs-market-picker [markets]="c.markets" [allowed]="c.allowed" [plan]="c.plan" [showNotes]="false" [readonly]="!canManage()" (saved)="onSaved($event)" />
           @if (!canManage()) { <p class="markets-menu__hint">Only owners and admins can change markets.</p> }
         } @else {
           <p class="markets-menu__hint">Loading…</p>
@@ -60,7 +61,7 @@ export class MarketsMenu {
 
   private readonly api = inject(MarketsApi);
   private readonly trigger = viewChild(MatMenuTrigger);
-  protected readonly options = signal<readonly MarketOption[] | null>(null);
+  protected readonly options = signal<MarketChoices | null>(null);
   protected readonly failed = signal(false);
 
   protected summary(): string {
@@ -73,14 +74,14 @@ export class MarketsMenu {
   async load(): Promise<void> {
     this.failed.set(false);
     try {
-      this.options.set(await firstValueFrom(this.api.list()));
+      this.options.set(await firstValueFrom(this.api.choices()));
     } catch {
       this.failed.set(true);
     }
   }
 
   protected onSaved(saved: readonly MarketOption[]): void {
-    this.options.set(saved);
+    this.options.update((c) => (c ? { ...c, markets: saved } : c));
     this.trigger()?.closeMenu();
     this.changed.emit();
   }

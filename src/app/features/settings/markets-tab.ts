@@ -5,11 +5,11 @@ import { MatCardModule } from '@angular/material/card';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MarketsApi } from '../../core/api/markets-api';
 import { AuthService } from '../../core/auth/auth.service';
-import { MarketOption } from '../../core/models/markets';
+import { MarketChoices, MarketOption } from '../../core/models/markets';
 import { MarketPicker } from '../markets/market-picker';
 
 import { Skeleton } from '../../shared/ui/skeleton';
-type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; markets: readonly MarketOption[] };
+type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; markets: readonly MarketOption[]; allowed: number | null; plan: string };
 
 @Component({
   selector: 'hs-markets-tab',
@@ -28,7 +28,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; markets:
             <p class="notice notice--error" role="alert">Markets could not be loaded.</p>
             <button mat-stroked-button type="button" class="retry" (click)="load()">Try again</button>
           } @else {
-            <hs-market-picker [markets]="s.markets" [readonly]="!auth.canManageTeam()" (saved)="onSaved($event)" />
+            <hs-market-picker [markets]="s.markets" [allowed]="s.allowed" [plan]="s.plan" [readonly]="!auth.canManageTeam()" (saved)="onSaved($event)" />
           }
         </mat-card-content>
       </mat-card>
@@ -50,14 +50,16 @@ export class MarketsTab implements OnInit {
   async load(): Promise<void> {
     this.state.set({ kind: 'loading' });
     try {
-      this.state.set({ kind: 'ready', markets: await firstValueFrom(this.api.list()) });
+      const c: MarketChoices = await firstValueFrom(this.api.choices());
+      this.state.set({ kind: 'ready', ...c });
     } catch {
       this.state.set({ kind: 'error' });
     }
   }
 
   onSaved(markets: readonly MarketOption[]): void {
-    this.state.set({ kind: 'ready', markets });
+    const s = this.state();
+    this.state.set({ kind: 'ready', markets, allowed: s.kind === 'ready' ? s.allowed : null, plan: s.kind === 'ready' ? s.plan : '' });
     this.snackBar.open('Markets saved.', 'Close', { duration: 4000 });
   }
 }

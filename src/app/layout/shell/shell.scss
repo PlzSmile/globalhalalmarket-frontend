@@ -11,7 +11,8 @@
   min-height: 100dvh;
   background: var(--color-app-bg); /* one plain light colour (Bilal, 3 Nov 2026) */
   --mat-sidenav-container-background-color: var(--color-app-sidebar);
-  --mat-sidenav-container-divider-color: color-mix(in srgb, var(--color-border) 60%, transparent);
+  /* 5 Dec 2026 (Bilal): a clearer thin edge plus a soft shadow between the sidebar and the page. */
+  --mat-sidenav-container-divider-color: var(--color-border);
   --mat-sidenav-content-background-color: transparent;
   --mat-sidenav-container-shape: 0;
 }
@@ -33,6 +34,7 @@
   width: var(--rail-full); display: flex; flex-direction: column; overflow: visible; /* the round toggle sits on the edge */
   backdrop-filter: blur(14px) saturate(140%);
   transition: width 260ms cubic-bezier(0.32, 0.72, 0, 1), box-shadow 260ms ease;
+  box-shadow: 1px 0 10px color-mix(in srgb, var(--color-text) 7%, transparent);
 }
 .is-slim .shell__sidenav { width: var(--rail-slim); }
 .is-overlay .shell__sidenav { box-shadow: var(--shadow-lg); }

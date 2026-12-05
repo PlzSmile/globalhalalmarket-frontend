@@ -88,15 +88,21 @@ const EMPTY: ComplianceFilters = { market: null, status: null, supplier: null, s
       <p class="muted" role="status">No products match these filters.</p>
     } @else {
       <!-- 5 Dec 2026 (Bilal): with 8 markets the last column was cut off unseen; a fade and arrow show more to the right. -->
-      <div class="matrix-wrap" [class.matrix-wrap--more]="moreRight()">
+      <div class="matrix-wrap" [class.matrix-wrap--more]="moreRight()" [class.matrix-wrap--less]="moreLeft()">
       <div class="matrix-scroll" #scroller (scroll)="checkScroll()">
         <table mat-table [dataSource]="s.page.data" class="hs-responsive-table matrix">
           <caption class="visually-hidden">Products and their status in each market</caption>
           <ng-container matColumnDef="product" sticky>
-            <th mat-header-cell *matHeaderCellDef scope="col">Product</th>
-            <td mat-cell *matCellDef="let row" class="hs-cell--primary">
-              <a [routerLink]="['/products', row.id]" class="row-link">{{ row.name }}</a>
-              @if (row.sku) { <span class="sku subtle mono">{{ row.sku }}</span> }
+            <th mat-header-cell *matHeaderCellDef scope="col"><span class="prod"><span class="row-no row-no--head" aria-hidden="true">#</span><span>Product</span></span></th>
+            <td mat-cell *matCellDef="let row; let i = index" class="hs-cell--primary">
+              <!-- 5 Dec 2026 (Bilal): a running number at the start of each row (continues across pages). -->
+              <div class="prod">
+                <span class="row-no" data-test="row-no">{{ (filters().page - 1) * pageSize + i + 1 }}</span>
+                <span class="prod__text">
+                  <a [routerLink]="['/products', row.id]" class="row-link">{{ row.name }}</a>
+                  @if (row.sku) { <span class="sku subtle mono">{{ row.sku }}</span> }
+                </span>
+              </div>
             </td>
           </ng-container>
           @for (m of markets(); track m.code) {
@@ -125,13 +131,18 @@ const EMPTY: ComplianceFilters = { market: null, status: null, supplier: null, s
           <tr mat-row *matRowDef="let row; columns: columns()"></tr>
         </table>
       </div>
+      @if (moreLeft()) {
+        <button type="button" class="more-btn more-btn--left" (click)="scrollBy(-1)" aria-label="Show earlier markets" data-test="less-markets">
+          <mat-icon svgIcon="chevron-left" />
+        </button>
+      }
       @if (moreRight()) {
-        <button type="button" class="more-right" (click)="scrollRight()" aria-label="Show more markets" data-test="more-markets">
+        <button type="button" class="more-btn more-btn--right" (click)="scrollBy(1)" aria-label="Show more markets" data-test="more-markets">
           <mat-icon svgIcon="chevron-right" />
         </button>
       }
       </div>
-      <mat-paginator [length]="s.page.meta.total" [pageSize]="25" [pageIndex]="filters().page - 1" [hidePageSize]="true" (page)="onPage($event)" aria-label="Choose page" />
+      <mat-paginator [length]="s.page.meta.total" [pageSize]="pageSize" [pageIndex]="filters().page - 1" [hidePageSize]="true" (page)="onPage($event)" aria-label="Choose page" />
     }
   `,
   styles: `
@@ -141,31 +152,45 @@ const EMPTY: ComplianceFilters = { market: null, status: null, supplier: null, s
     @media (min-width: 1200px) { .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     .not-sold { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-text-subtle, var(--color-text-muted)); font-size: var(--text-sm); }
     /* Tablet/desktop: the table scrolls sideways inside the card, never the page; the product column stays put. */
-    .matrix-wrap { position: relative; min-width: 0; }
+    .matrix-wrap { position: relative; min-width: 0; --prod-w: 240px; }
     .matrix-scroll { overflow-x: auto; }
     .matrix { min-width: 100%; }
     .sku { display: block; white-space: nowrap; font-size: var(--text-sm); }
     .mh { display: grid; gap: 2px; line-height: 1.25; }
     .mh__authority { font-weight: var(--weight-bold); color: var(--color-text); }
     .mh__market { font-size: var(--text-sm); font-weight: var(--weight-regular, 400); color: var(--color-text-muted); }
-    .more-right { display: none; }
+    .more-btn { display: none; }
+    .prod { display: flex; align-items: flex-start; gap: var(--space-2); }
+    .prod__text { display: grid; min-width: 0; }
+    .row-no { flex: none; min-width: 1.75rem; min-height: var(--touch-target); display: inline-flex; align-items: center;
+      color: var(--color-text-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+    .row-no--head { min-height: 0; }
     @media (min-width: 768px) {
       /* Product column: fixed width, stays put while the markets scroll under it. */
-      .matrix .mat-column-product { width: 220px; min-width: 220px; max-width: 260px; }
+      .matrix .mat-column-product { width: var(--prod-w); min-width: var(--prod-w); max-width: 280px; }
+      /* 5 Dec 2026 (Bilal): the product column is lighter (white) so it reads apart from the markets. */
       .matrix .mat-mdc-table-sticky { box-shadow: 1px 0 0 var(--color-border); }
+      .matrix td.mat-column-product { background: var(--color-surface-raised); }
+      .matrix th.mat-column-product { background: var(--color-neutral-bg); }
       .matrix .market-col { min-width: 148px; padding-inline: var(--space-2); white-space: nowrap; vertical-align: middle; }
       .matrix th.market-col { white-space: normal; }
       .matrix-wrap--more::after {
         content: ''; position: absolute; inset-block: 0; inset-inline-end: 0; width: 72px; pointer-events: none;
         background: linear-gradient(to right, transparent, var(--mat-card-elevated-container-color, var(--color-surface)));
       }
-      .more-right {
+      .matrix-wrap--less::before {
+        content: ''; position: absolute; inset-block: 0; inset-inline-start: var(--prod-w); width: 48px; pointer-events: none; z-index: 2;
+        background: linear-gradient(to left, transparent, var(--mat-card-elevated-container-color, var(--color-surface)));
+      }
+      .more-btn {
         display: inline-flex; align-items: center; justify-content: center; position: absolute; z-index: 3;
-        inset-block-start: var(--space-2); inset-inline-end: var(--space-1);
+        inset-block-start: var(--space-2);
         width: var(--touch-target); height: var(--touch-target); border: 1px solid var(--color-border); border-radius: 50%;
         background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm); cursor: pointer;
       }
-      .more-right:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+      .more-btn--right { inset-inline-end: var(--space-1); }
+      .more-btn--left { inset-inline-start: calc(var(--prod-w) + var(--space-1)); }
+      .more-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
     }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
     .cell-button {
@@ -204,6 +229,9 @@ export class ComplianceMatrix implements OnInit {
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   /** More market columns hidden to the right (tablet/desktop). */
   protected readonly moreRight = signal(false);
+  /** Market columns scrolled away to the left (5 Dec 2026: a left arrow to go back). */
+  protected readonly moreLeft = signal(false);
+  protected readonly pageSize = 25;
 
   constructor() {
     // After each render (new data, new markets): is anything hidden to the right?
@@ -216,11 +244,13 @@ export class ComplianceMatrix implements OnInit {
   protected checkScroll(): void {
     const el = this.scroller()?.nativeElement;
     this.moreRight.set(!!el && el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+    this.moreLeft.set(!!el && el.scrollLeft > 4);
   }
 
-  protected scrollRight(): void {
+  /** One step right (1) or back left (-1). */
+  protected scrollBy(direction: 1 | -1): void {
     const el = this.scroller()?.nativeElement;
-    el?.scrollBy({ left: Math.max(160, el.clientWidth * 0.6), behavior: 'smooth' });
+    el?.scrollBy({ left: direction * Math.max(160, (el.clientWidth - 240) * 0.6), behavior: 'smooth' });
   }
 
   /** "Gulf (GAC accreditation)" → "Gulf": the authority is already on the line above; the full name is the tooltip. */

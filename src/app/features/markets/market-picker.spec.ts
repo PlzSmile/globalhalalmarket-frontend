@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -12,11 +13,12 @@ const OPTIONS: readonly MarketOption[] = [
   { code: 'MOIAT', market: 'United Arab Emirates', market_slug: 'uae', authority: 'MoIAT', country_code: 'AE', data_note: null, selected: false },
 ];
 
-function render(readonly = false, update = vi.fn(() => of(OPTIONS))) {
-  TestBed.configureTestingModule({ providers: [{ provide: MarketsApi, useValue: { update } }] });
+function render(readonly = false, update = vi.fn(() => of(OPTIONS)), extra: Record<string, unknown> = {}) {
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: MarketsApi, useValue: { update } }] });
   const fixture = TestBed.createComponent(MarketPicker);
   fixture.componentRef.setInput('markets', OPTIONS);
   fixture.componentRef.setInput('readonly', readonly);
+  for (const [k, v] of Object.entries(extra)) fixture.componentRef.setInput(k, v);
   fixture.detectChanges();
   return { fixture, update, el: fixture.nativeElement as HTMLElement };
 }
@@ -32,6 +34,25 @@ describe('MarketPicker', () => {
     expect(el.textContent).toContain('Scope and validity.');
     expect(checkbox(el, 'BPJPH').checked).toBe(true);
     expect(checkbox(el, 'JAKIM').checked).toBe(false);
+  });
+
+  it('hides the notes when asked (dashboard menu)', () => {
+    const { el } = render(false, undefined, { showNotes: false });
+    expect(el.textContent).toContain('Indonesia · BPJPH');
+    expect(el.textContent).not.toContain('Scope and validity.');
+  });
+
+  it('locks the other markets once the plan allows no more, and unlocks when one is unticked', () => {
+    const { fixture, el } = render(false, undefined, { allowed: 1, plan: 'Starter' });
+    fixture.detectChanges();
+    expect(checkbox(el, 'JAKIM').disabled).toBe(true);
+    expect(el.querySelector('[data-test="locked-JAKIM"]')).not.toBeNull();
+    expect(el.querySelector('[data-test="locked-BPJPH"]')).toBeNull();
+    expect(el.querySelector('[data-test="markets-upgrade"]')?.textContent).toContain('Your Starter plan includes 1 market. Upgrade your plan to add more.');
+    checkbox(el, 'BPJPH').click();
+    fixture.detectChanges();
+    expect(checkbox(el, 'JAKIM').disabled).toBe(false);
+    expect(el.querySelector('[data-test="markets-upgrade"]')).toBeNull();
   });
 
   it('asks for at least one market and does not call the API', async () => {

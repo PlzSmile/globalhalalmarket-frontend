@@ -3,11 +3,11 @@ import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MarketsApi } from '../../core/api/markets-api';
-import { MarketOption } from '../../core/models/markets';
+import { MarketChoices, MarketOption } from '../../core/models/markets';
 import { MarketPicker } from './market-picker';
 
 import { Skeleton } from '../../shared/ui/skeleton';
-type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; markets: readonly MarketOption[] };
+type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; markets: readonly MarketOption[]; allowed: number | null; plan: string };
 
 @Component({
   selector: 'hs-markets-dialog',
@@ -23,7 +23,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; markets:
         <p class="notice notice--error" role="alert">Markets could not be loaded.</p>
         <button mat-stroked-button type="button" class="dialog-btn" (click)="load()" data-test="retry-markets">Try again</button>
       } @else {
-        <hs-market-picker [markets]="s.markets" (saved)="onSaved($event)">
+        <hs-market-picker [markets]="s.markets" [allowed]="s.allowed" [plan]="s.plan" (saved)="onSaved($event)">
           <button pickerCancel mat-button type="button" class="picker-cancel" mat-dialog-close>Cancel</button>
         </hs-market-picker>
       }
@@ -52,7 +52,8 @@ export class MarketsDialog implements OnInit {
   async load(): Promise<void> {
     this.state.set({ kind: 'loading' });
     try {
-      this.state.set({ kind: 'ready', markets: await firstValueFrom(this.api.list()) });
+      const c: MarketChoices = await firstValueFrom(this.api.choices());
+      this.state.set({ kind: 'ready', ...c });
     } catch {
       this.state.set({ kind: 'error' });
     }

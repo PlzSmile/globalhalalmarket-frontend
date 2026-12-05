@@ -16,7 +16,7 @@ async function render(canManage: boolean) {
   const snackBar = { open: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
-      { provide: MarketsApi, useValue: { list: vi.fn(() => of(OPTIONS)), update: vi.fn(() => of(OPTIONS)) } },
+      { provide: MarketsApi, useValue: { choices: vi.fn(() => of({ markets: OPTIONS, allowed: null, plan: '' })), update: vi.fn(() => of(OPTIONS)) } },
       { provide: AuthService, useValue: { canManageTeam: () => canManage } },
       { provide: MatSnackBar, useValue: snackBar },
     ],

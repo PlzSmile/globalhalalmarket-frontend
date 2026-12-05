@@ -15,7 +15,7 @@ function render(list: ReturnType<typeof vi.fn>) {
   const close = vi.fn();
   TestBed.configureTestingModule({
     providers: [
-      { provide: MarketsApi, useValue: { list, update: vi.fn(() => of(OPTIONS)) } },
+      { provide: MarketsApi, useValue: { choices: list, update: vi.fn(() => of(OPTIONS)) } },
       { provide: MatDialogRef, useValue: { close } },
     ],
   });
@@ -25,7 +25,7 @@ function render(list: ReturnType<typeof vi.fn>) {
 
 describe('MarketsDialog', () => {
   it('loads the markets once and closes with the saved list', async () => {
-    const list = vi.fn(() => of(OPTIONS));
+    const list = vi.fn(() => of({ markets: OPTIONS, allowed: null, plan: '' }));
     const { fixture, close, el } = render(list);
     await settle(fixture);
     expect(list).toHaveBeenCalledTimes(1);
@@ -35,7 +35,7 @@ describe('MarketsDialog', () => {
   });
 
   it('offers a retry when loading fails', async () => {
-    const list = vi.fn().mockReturnValueOnce(throwError(() => new Error('down'))).mockReturnValue(of(OPTIONS));
+    const list = vi.fn().mockReturnValueOnce(throwError(() => new Error('down'))).mockReturnValue(of({ markets: OPTIONS, allowed: null, plan: '' }));
     const { fixture, el } = render(list);
     await settle(fixture);
     expect(el.textContent).toContain('Markets could not be loaded.');
