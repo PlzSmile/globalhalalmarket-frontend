@@ -7,9 +7,9 @@
 
 .card-title { font-size: var(--text-lg); font-weight: var(--weight-bold); letter-spacing: -0.01em; }
 
-.markets { display: grid; gap: var(--space-3); justify-items: start; }
-.markets__edit { min-height: var(--touch-target); }
-@media (max-width: 767px) { .markets__edit { width: 100%; } }
+/* 5 Dec 2026 (Bilal): markets dropdown and Add product share one row in the header. */
+.page-top__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+@media (max-width: 767px) { .page-top__actions { width: 100%; } .page-top__actions > * { flex: 1 1 100%; } }
 
 .empty-action { min-height: var(--touch-target); }
 

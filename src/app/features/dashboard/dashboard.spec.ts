@@ -98,18 +98,18 @@ describe('Dashboard', () => {
     expect(el.textContent).toContain('Getting started');
   });
 
-  it('shows no sample data: chosen markets as chips and the empty state', async () => {
+  it('shows no sample data: chosen markets in the header dropdown and the empty state', async () => {
     const { fixture, el } = setup(vi.fn(() => of(WITH_MARKETS)));
     await settle(fixture);
     expect(el.textContent).not.toContain('Chicken sausage');
-    expect(el.querySelector('[data-test="market-chip"]')?.textContent).toContain('Malaysia · JAKIM');
+    expect(el.querySelector('[data-test="markets-menu"]')?.textContent).toContain('Malaysia');
     expect(el.textContent).toContain('Add your first product');
   });
 
   it('says so when no markets are chosen yet', async () => {
     const { fixture, el } = setup(vi.fn(() => of(NEW_COMPANY)));
     await settle(fixture);
-    expect(el.textContent).toContain('No markets chosen yet.');
+    expect(el.querySelector('[data-test="markets-menu"]')?.textContent).toContain('Choose markets');
   });
 
   it('hides Getting started once every step is done', async () => {
@@ -138,10 +138,10 @@ describe('Dashboard', () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it('hides the markets Edit button from members', async () => {
+  it('members see their markets in the dropdown but cannot change them', async () => {
     const { fixture, el } = setup(vi.fn(() => of(WITH_MARKETS)), undefined, false);
     await settle(fixture);
-    expect(el.querySelector('[data-test="edit-markets"]')).toBeNull();
+    expect(el.querySelector('[data-test="markets-menu"]')?.getAttribute('aria-label')).toContain('See markets');
   });
 
   it('shows the summary, the expiries and the updated time', async () => {

@@ -66,6 +66,7 @@ a { color: var(--color-link); }
 /* The notifications panel: wider than Material's 280px menu limit, so its text wraps instead of scrolling sideways. */
 .mat-mdc-menu-panel.bell-menu { width: min(92vw, 400px); max-width: min(92vw, 400px); border-radius: var(--radius-lg); }
 .mat-mdc-menu-panel.bell-menu .mat-mdc-menu-content { padding: 0; }
+.mat-mdc-menu-panel.markets-menu__panel { width: min(92vw, 400px); max-width: min(92vw, 400px); border-radius: var(--radius-lg); } /* dashboard markets dropdown (5 Dec 2026) */
 
 /* Autocomplete in a dialog on a phone: long names wrap instead of scrolling sideways. */
 .mat-mdc-autocomplete-panel { overflow-x: hidden; max-width: calc(100vw - var(--space-8)); }

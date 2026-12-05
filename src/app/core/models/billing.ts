@@ -12,6 +12,8 @@ export interface OfferedPlan {
   readonly name: string;
   readonly description: string | null;
   readonly limits: PlanLimits;
+  /** What the plan adds on top of its limits (same list as the public Pricing page). */
+  readonly extras: readonly string[];
   /** Pence (GBP, excluding VAT); null when not offered. */
   readonly monthly: number | null;
   readonly yearly: number | null;

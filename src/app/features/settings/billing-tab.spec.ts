@@ -8,8 +8,8 @@ import { AccessService } from '../../core/billing/access.service';
 import { Billing, OfferedPlan } from '../../core/models/billing';
 import { settle } from '../../../testing/settle';
 
-const STARTER: OfferedPlan = { plan: 'starter', name: 'Starter', description: null, limits: { suppliers: 50, markets: 2, users: 2 }, monthly: 3900, yearly: 39000, can_buy_monthly: true, can_buy_yearly: true };
-const PRO: OfferedPlan = { plan: 'pro', name: 'Pro', description: null, limits: { suppliers: null, markets: 3, users: 5 }, monthly: 7900, yearly: 79000, can_buy_monthly: true, can_buy_yearly: true };
+const STARTER: OfferedPlan = { plan: 'starter', name: 'Starter', description: null, extras: [], limits: { suppliers: 50, markets: 2, users: 2 }, monthly: 3900, yearly: 39000, can_buy_monthly: true, can_buy_yearly: true };
+const PRO: OfferedPlan = { plan: 'pro', name: 'Pro', description: null, extras: ['Audit pack PDF for each product'], limits: { suppliers: null, markets: 3, users: 5 }, monthly: 7900, yearly: 79000, can_buy_monthly: true, can_buy_yearly: true };
 const BASE: Billing = {
   state: 'trial', plan: 'pro', plan_label: 'Pro', interval: null, ends_on: '2026-11-01', next_payment: null, cancelled: false, past_due: false, can_manage: true,
   usage: { suppliers: 3, markets: 2, users: 1 }, limits: { suppliers: null, markets: 3, users: 5 }, plans: [STARTER, PRO],
@@ -39,6 +39,21 @@ describe('BillingTab', () => {
     expect(text()).toContain('£39');
     expect(text()).toContain('Prices in pounds sterling (GBP)');
     expect(text()).toContain('Choose Starter');
+  });
+
+  it('plan cards show the same extras and wording as the public Pricing page (5 Dec 2026)', async () => {
+    const { text } = await render(BASE);
+    expect(text()).toContain('2 export markets of your choice');
+    expect(text()).toContain('Unlimited suppliers');
+    expect(text()).toContain('Audit pack PDF for each product');
+    expect(text()).toContain('Everything every plan includes');
+    expect(text()).not.toContain('You save'); // only on the Yearly view
+  });
+
+  it('on the Yearly view a plan shows what paying yearly saves', async () => {
+    const { text } = await render({ ...BASE, state: 'subscribed', interval: 'yearly', ends_on: null,
+      plans: [{ ...STARTER, yearly: 39000 }] });
+    expect(text()).toContain('You save £78 a year'); // 12 × £39 = £468, yearly £390
   });
 
   it('shows "of" and an over-the-limit line on Starter', async () => {

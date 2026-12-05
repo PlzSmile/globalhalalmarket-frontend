@@ -3,10 +3,16 @@
     <h1 class="page-top__title">Dashboard</h1>
     <p class="muted">What is safe to ship, for each of your export markets.</p>
   </div>
-  <a mat-flat-button routerLink="/products" data-test="header-add-product">
-    <mat-icon svgIcon="plus" />
-    Add product
-  </a>
+  <div class="page-top__actions">
+    @let top = state();
+    @if (top.kind === 'ready') {
+      <hs-markets-menu [markets]="top.data.markets" [canManage]="auth.canManageTeam()" (changed)="marketsSaved()" />
+    }
+    <a mat-flat-button routerLink="/products" data-test="header-add-product">
+      <mat-icon svgIcon="plus" />
+      Add product
+    </a>
+  </div>
 </header>
 
 @let s = state();
@@ -20,35 +26,11 @@
     </mat-card-content>
   </mat-card>
 } @else {
-  <div class="overview">
-    @if (!allStepsDone()) {
+  @if (!allStepsDone()) {
+    <div class="overview">
       <hs-onboarding-card [steps]="s.data.onboarding.steps" [canManage]="auth.canManageTeam()" (chooseMarkets)="chooseMarkets()" />
-    }
-
-    <mat-card appearance="outlined" class="hs-card">
-      <mat-card-header>
-        <mat-card-title><h2 class="card-title">Your markets</h2></mat-card-title>
-      </mat-card-header>
-      <mat-card-content class="markets">
-        @if (s.data.markets.length) {
-          <mat-chip-set aria-label="Your export markets">
-            @for (market of s.data.markets; track market.code) {
-              <mat-chip [disableRipple]="true" data-test="market-chip">
-                <mat-icon matChipAvatar svgIcon="globe" />{{ market.market }} · {{ market.authority }}
-              </mat-chip>
-            }
-          </mat-chip-set>
-        } @else {
-          <p class="muted">No markets chosen yet.</p>
-        }
-        @if (auth.canManageTeam()) {
-          <button mat-stroked-button type="button" class="markets__edit" (click)="chooseMarkets()" data-test="edit-markets">
-            {{ s.data.markets.length ? 'Edit markets' : 'Choose markets' }}
-          </button>
-        }
-      </mat-card-content>
-    </mat-card>
-  </div>
+    </div>
+  }
 
   @if (s.data.product_count === 0) {
     <hs-empty-state

@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -17,6 +16,7 @@ import { EmptyState } from '../../shared/ui/empty-state';
 import { ComplianceMatrix } from '../compliance/compliance-matrix';
 import { MarketsDialog } from '../markets/markets-dialog';
 import { OnboardingCard } from './onboarding-card';
+import { MarketsMenu } from './markets-menu';
 
 import { Skeleton } from '../../shared/ui/skeleton';
 import { AreaChart, Sparkline } from '../../shared/ui/charts';
@@ -26,7 +26,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: Da
 @Component({
   selector: 'hs-dashboard',
   imports: [Skeleton, Sparkline, AreaChart,
-    MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, RouterLink, EmptyState, OnboardingCard, ComplianceMatrix,
+    MatButtonModule, MatCardModule, MatIconModule, RouterLink, MarketsMenu, EmptyState, OnboardingCard, ComplianceMatrix,
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
@@ -89,6 +89,12 @@ export class Dashboard implements OnInit {
       this.snackBar.open('Markets saved.', 'Close', { duration: 4000 });
       await this.load();
     }
+  }
+
+  /** The header dropdown saved new markets: same message as the dialog, then fresh numbers. */
+  protected async marketsSaved(): Promise<void> {
+    this.snackBar.open('Markets saved.', 'Close', { duration: 4000 });
+    await this.load();
   }
 
   protected marketName(code: string): string {

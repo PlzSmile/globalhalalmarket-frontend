@@ -78,7 +78,8 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
               <mat-button-toggle value="monthly">Monthly</mat-button-toggle>
               <mat-button-toggle value="yearly">Yearly</mat-button-toggle>
             </mat-button-toggle-group>
-            <p class="billing__note">Prices in pounds sterling (GBP), excluding VAT. You pay on Stripe's secure page by card or Direct Debit.</p>
+            <p class="billing__note">Prices in pounds sterling (GBP), excluding VAT. You pay on Stripe's secure page by card or Direct Debit.
+              <a href="/pricing#every-plan" target="_blank" rel="noopener">See what every plan includes</a>.</p>
             <div class="billing__plans">
               @for (p of b.plans; track p.plan) {
                 <section class="billing__plan" [class.billing__plan--current]="isCurrent(b, p)" [class.billing__plan--recommended]="p.plan === 'pro'">
@@ -89,11 +90,14 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
                   } @else {
                     <p class="billing__price billing__price--none">Not offered {{ interval() }}</p>
                   }
+                  @if (yearlySaving(p); as saved) { <p class="billing__save">You save {{ money(saved) }} a year</p> }
                   @if (p.description) { <p class="billing__note">{{ p.description }}</p> }
                   <ul class="billing__limits">
-                    <li>{{ p.limits.suppliers === null ? 'Unlimited' : p.limits.suppliers }} suppliers</li>
-                    <li>{{ p.limits.markets === null ? 'Every market' : p.limits.markets + (p.limits.markets === 1 ? ' market' : ' markets') }}</li>
-                    <li>{{ p.limits.users }} users</li>
+                    <li><mat-icon svgIcon="check" aria-hidden="true" />{{ p.limits.suppliers === null ? 'Unlimited suppliers' : p.limits.suppliers + ' suppliers' }}</li>
+                    <li><mat-icon svgIcon="check" aria-hidden="true" />{{ p.limits.markets === null ? 'Every export market we follow' : (p.limits.markets === 1 ? '1 export market of your choice' : p.limits.markets + ' export markets of your choice') }}</li>
+                    <li><mat-icon svgIcon="check" aria-hidden="true" />{{ p.limits.users }} users</li>
+                    @for (e of p.extras; track e) { <li class="billing__extra"><mat-icon svgIcon="check" aria-hidden="true" />{{ e }}</li> }
+                    <li><mat-icon svgIcon="check" aria-hidden="true" />Everything every plan includes</li>
                   </ul>
                   @if (b.can_manage) {
                     @if (isCurrent(b, p)) {
@@ -156,7 +160,11 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
     .billing__price { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); }
     .billing__price span { font-size: var(--text-sm); font-weight: var(--weight-regular); color: var(--color-text-muted); }
     .billing__price--none { font-size: var(--text-sm); color: var(--color-text-muted); }
-    .billing__limits { margin: 0; padding-inline-start: var(--space-4); font-size: var(--text-sm); }
+    .billing__limits { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+    .billing__limits li { display: flex; align-items: flex-start; gap: var(--space-2); }
+    .billing__limits mat-icon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--color-primary); }
+    .billing__extra { font-weight: var(--weight-medium); }
+    .billing__save { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-success-fg); }
     .billing__current { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-primary); }
     button { min-height: var(--touch-target); }
   `,
@@ -207,6 +215,14 @@ export class BillingTab implements OnInit {
 
   protected price(p: OfferedPlan): number | null {
     return this.interval() === 'yearly' ? p.yearly : p.monthly;
+  }
+
+  /** Pence saved a year by paying yearly; shown only on the Yearly view, like the public Pricing page. */
+  protected yearlySaving(p: OfferedPlan): number | null {
+    if (this.interval() !== 'yearly' || p.monthly === null || p.yearly === null || p.monthly * 12 <= p.yearly) {
+      return null;
+    }
+    return p.monthly * 12 - p.yearly;
   }
 
   protected canBuy(p: OfferedPlan): boolean {
