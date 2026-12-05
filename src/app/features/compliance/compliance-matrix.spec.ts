@@ -15,8 +15,8 @@ const MARKETS: readonly DashboardMarket[] = [
 ];
 const PAGE = { data: [
   { id: 3, name: 'Beef sausage', sku: 'BS-1', status: 'red', cells: [
-    { market: 'JAKIM', status: 'amber', reason: 'Gelatin — Acme Gelatin: valid, certificate expires on 13 Oct 2026', reasons_count: 1, next_expiry_on: '2026-10-13' },
-    { market: 'MOIAT', status: 'red', reason: 'Gelatin — Halal Food Council: not listed by MoIAT', reasons_count: 1, next_expiry_on: null },
+    { market: 'JAKIM', status: 'amber', reason: 'Spice mix — Acme Spices: valid, certificate expires on 13 Oct 2026', reasons_count: 1, next_expiry_on: '2026-10-13' },
+    { market: 'MOIAT', status: 'red', reason: 'Spice mix — Halal Food Council: not listed by MoIAT', reasons_count: 1, next_expiry_on: null },
   ] },
   { id: 4, name: 'Apple juice', sku: null, status: null, cells: [
     { market: 'JAKIM', status: null, reason: 'Not calculated yet', reasons_count: 0, next_expiry_on: null },
@@ -34,7 +34,7 @@ async function setup(url = '/', products = vi.fn(() => of(PAGE)), changedInDialo
     };
     return ref;
   }) };
-  const suppliers = { search: vi.fn(() => of([{ id: 7, name: 'Acme Gelatin' }])), get: vi.fn(() => of({ id: 7, name: 'Acme Gelatin' })) };
+  const suppliers = { search: vi.fn(() => of([{ id: 7, name: 'Acme Spices' }])), get: vi.fn(() => of({ id: 7, name: 'Acme Spices' })) };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -69,7 +69,7 @@ describe('ComplianceMatrix', () => {
     await settle(fixture);
     expect(products).toHaveBeenCalledWith({ market: 'MOIAT', status: 'red', supplier: 7, search: 'beef', page: 2 });
     expect(suppliers.get).toHaveBeenCalledWith(7);
-    expect(el.textContent).toContain('Supplier: Acme Gelatin');
+    expect(el.textContent).toContain('Supplier: Acme Spices');
     expect(el.textContent).toContain('Valid · expires soon');
     expect(el.textContent).toContain('Expires 13 Oct 2026');
     expect(el.textContent).toContain('Not calculated yet');
@@ -120,8 +120,8 @@ describe('ComplianceMatrix', () => {
     const { fixture, el } = await setup();
     await settle(fixture);
     const cells = el.querySelectorAll('[data-test="cell"]');
-    expect(cells[0].getAttribute('aria-label')).toBe('Beef sausage in Malaysia: Valid · expires soon. Expires 13 Oct 2026. Gelatin — Acme Gelatin: valid, certificate expires on 13 Oct 2026. Show why');
-    expect(cells[1].getAttribute('aria-label')).toBe('Beef sausage in UAE: Action needed. Gelatin — Halal Food Council: not listed by MoIAT. Show why');
+    expect(cells[0].getAttribute('aria-label')).toBe('Beef sausage in Malaysia: Valid · expires soon. Expires 13 Oct 2026. Spice mix — Acme Spices: valid, certificate expires on 13 Oct 2026. Show why');
+    expect(cells[1].getAttribute('aria-label')).toBe('Beef sausage in UAE: Action needed. Spice mix — Halal Food Council: not listed by MoIAT. Show why');
     expect(cells[2].getAttribute('aria-label')).toBe('Apple juice in Malaysia: Not calculated yet. Show why');
   });
 
@@ -150,5 +150,16 @@ describe('ComplianceMatrix', () => {
     expect(states).not.toContain('loading'); // the table stays on screen while refreshing
     expect(changed).toHaveBeenCalled();
     expect(el.querySelectorAll('[data-test="cell"]').length).toBe(4);
+  });
+
+  it("5 Dec 2026: headers show the authority in bold and a short market name, with the full name as the tooltip", async () => {
+    const { fixture, el } = await setup();
+    fixture.componentRef.setInput("markets", [...MARKETS, { code: "GAC", market: "Gulf (GAC accreditation)", authority: "GAC", country_code: "SA" }]);
+    await settle(fixture);
+    const heads = Array.from(el.querySelectorAll("th.market-col"));
+    expect(heads.map((h) => h.querySelector(".mh__authority")?.textContent)).toEqual(["JAKIM", "MoIAT", "GAC"]);
+    expect(heads[2].querySelector(".mh__market")?.textContent).toBe("Gulf");
+    expect(heads[2].getAttribute("title")).toBe("Gulf (GAC accreditation) · GAC");
+    expect(el.querySelector(".sku")?.textContent).toBe("BS-1");
   });
 });

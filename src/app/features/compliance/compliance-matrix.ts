@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, afterRenderEffect, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
@@ -87,20 +87,24 @@ const EMPTY: ComplianceFilters = { market: null, status: null, supplier: null, s
     } @else if (s.page.meta.total === 0) {
       <p class="muted" role="status">No products match these filters.</p>
     } @else {
-      <div class="matrix-scroll">
+      <!-- 5 Dec 2026 (Bilal): with 8 markets the last column was cut off unseen; a fade and arrow show more to the right. -->
+      <div class="matrix-wrap" [class.matrix-wrap--more]="moreRight()">
+      <div class="matrix-scroll" #scroller (scroll)="checkScroll()">
         <table mat-table [dataSource]="s.page.data" class="hs-responsive-table matrix">
           <caption class="visually-hidden">Products and their status in each market</caption>
           <ng-container matColumnDef="product" sticky>
             <th mat-header-cell *matHeaderCellDef scope="col">Product</th>
             <td mat-cell *matCellDef="let row" class="hs-cell--primary">
               <a [routerLink]="['/products', row.id]" class="row-link">{{ row.name }}</a>
-              @if (row.sku) { <span class="subtle mono"> · {{ row.sku }}</span> }
+              @if (row.sku) { <span class="sku subtle mono">{{ row.sku }}</span> }
             </td>
           </ng-container>
           @for (m of markets(); track m.code) {
             <ng-container [matColumnDef]="m.code">
-              <th mat-header-cell *matHeaderCellDef scope="col">{{ m.market }} · {{ m.authority }}</th>
-              <td mat-cell *matCellDef="let row" [attr.data-label]="m.market + ' · ' + m.authority">
+              <th mat-header-cell *matHeaderCellDef scope="col" class="market-col" [attr.title]="m.market + ' · ' + m.authority">
+                <span class="mh"><span class="mh__authority">{{ m.authority }}</span><span class="mh__market">{{ shortMarket(m.market) }}</span></span>
+              </th>
+              <td mat-cell *matCellDef="let row" class="market-col" [attr.data-label]="m.market + ' · ' + m.authority">
                 @let c = cell(row, m.code);
                 @if (c?.not_sold) {
                   <!-- 5 Nov 2026: the product is not exported to this market, so it is not checked here. -->
@@ -121,6 +125,12 @@ const EMPTY: ComplianceFilters = { market: null, status: null, supplier: null, s
           <tr mat-row *matRowDef="let row; columns: columns()"></tr>
         </table>
       </div>
+      @if (moreRight()) {
+        <button type="button" class="more-right" (click)="scrollRight()" aria-label="Show more markets" data-test="more-markets">
+          <mat-icon svgIcon="chevron-right" />
+        </button>
+      }
+      </div>
       <mat-paginator [length]="s.page.meta.total" [pageSize]="25" [pageIndex]="filters().page - 1" [hidePageSize]="true" (page)="onPage($event)" aria-label="Choose page" />
     }
   `,
@@ -131,8 +141,32 @@ const EMPTY: ComplianceFilters = { market: null, status: null, supplier: null, s
     @media (min-width: 1200px) { .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     .not-sold { display: inline-flex; align-items: center; min-height: var(--touch-target); color: var(--color-text-subtle, var(--color-text-muted)); font-size: var(--text-sm); }
     /* Tablet/desktop: the table scrolls sideways inside the card, never the page; the product column stays put. */
+    .matrix-wrap { position: relative; min-width: 0; }
     .matrix-scroll { overflow-x: auto; }
     .matrix { min-width: 100%; }
+    .sku { display: block; white-space: nowrap; font-size: var(--text-sm); }
+    .mh { display: grid; gap: 2px; line-height: 1.25; }
+    .mh__authority { font-weight: var(--weight-bold); color: var(--color-text); }
+    .mh__market { font-size: var(--text-sm); font-weight: var(--weight-regular, 400); color: var(--color-text-muted); }
+    .more-right { display: none; }
+    @media (min-width: 768px) {
+      /* Product column: fixed width, stays put while the markets scroll under it. */
+      .matrix .mat-column-product { width: 220px; min-width: 220px; max-width: 260px; }
+      .matrix .mat-mdc-table-sticky { box-shadow: 1px 0 0 var(--color-border); }
+      .matrix .market-col { min-width: 148px; padding-inline: var(--space-2); white-space: nowrap; vertical-align: middle; }
+      .matrix th.market-col { white-space: normal; }
+      .matrix-wrap--more::after {
+        content: ''; position: absolute; inset-block: 0; inset-inline-end: 0; width: 72px; pointer-events: none;
+        background: linear-gradient(to right, transparent, var(--mat-card-elevated-container-color, var(--color-surface)));
+      }
+      .more-right {
+        display: inline-flex; align-items: center; justify-content: center; position: absolute; z-index: 3;
+        inset-block-start: var(--space-2); inset-inline-end: var(--space-1);
+        width: var(--touch-target); height: var(--touch-target); border: 1px solid var(--color-border); border-radius: 50%;
+        background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm); cursor: pointer;
+      }
+      .more-right:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+    }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
     .cell-button {
       display: inline-flex; align-items: center; min-height: var(--touch-target); min-width: var(--touch-target); padding: var(--space-1) 0;
@@ -167,6 +201,32 @@ export class ComplianceMatrix implements OnInit {
   protected readonly supplierInput = new FormControl<string | NamedRef>('', { nonNullable: true });
   protected readonly displaySupplier = (value: string | NamedRef | null): string => (value && typeof value !== 'string' ? value.name : (value ?? ''));
   private latestRequest = 0;
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  /** More market columns hidden to the right (tablet/desktop). */
+  protected readonly moreRight = signal(false);
+
+  constructor() {
+    // After each render (new data, new markets): is anything hidden to the right?
+    afterRenderEffect({ read: () => { this.state(); this.markets(); this.checkScroll(); } });
+    const onResize = (): void => this.checkScroll();
+    window.addEventListener('resize', onResize, { passive: true });
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('resize', onResize));
+  }
+
+  protected checkScroll(): void {
+    const el = this.scroller()?.nativeElement;
+    this.moreRight.set(!!el && el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+  }
+
+  protected scrollRight(): void {
+    const el = this.scroller()?.nativeElement;
+    el?.scrollBy({ left: Math.max(160, el.clientWidth * 0.6), behavior: 'smooth' });
+  }
+
+  /** "Gulf (GAC accreditation)" → "Gulf": the authority is already on the line above; the full name is the tooltip. */
+  protected shortMarket(market: string): string {
+    return market.replace(/\s*\([^)]*\)\s*$/, '');
+  }
 
   ngOnInit(): void {
     // Inputs are set by now, so market codes from the URL can be checked against the company's markets.

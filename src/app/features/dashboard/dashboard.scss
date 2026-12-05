@@ -166,4 +166,6 @@
 }
 
 /* The filtered table stops just under the sticky top bar. */
-#matrix { scroll-margin-top: calc(var(--header-height) + var(--space-4)); }
+/* 5 Dec 2026: min-width 0 so the card stays inside the page and the table scrolls inside it (it grew and cut off the last market). */
+#matrix { scroll-margin-top: calc(var(--header-height) + var(--space-4)); min-width: 0; }
+#matrix .mat-mdc-card-content { min-width: 0; }
