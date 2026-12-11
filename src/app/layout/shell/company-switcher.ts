@@ -51,7 +51,17 @@ import { NameDialog, NameDialogData } from '../../shared/ui/name-dialog';
   styles: `
     :host { margin-right: auto; min-width: 0; display: flex; overflow: hidden; padding-right: var(--space-2); } /* a long name ends in … before the bell (5 Nov 2026) */
     .switcher { min-height: var(--touch-target); max-width: 100%; padding-inline: var(--space-3); background: var(--color-neutral-bg); color: var(--color-text); border-radius: var(--radius-md); } /* soft grey always, not only on hover (Bilal, 5 Dec 2026) */
-    .switcher__name { font-weight: var(--weight-bold); font-size: var(--text-base); letter-spacing: -0.01em; /* bolder company name (Bilal, 14 Nov 2026) */ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* 7 Dec 2026: on phones the centred label spilled out on both sides and cut the start of the name ("han Foods Ltd").
+       Start it on the left and let the name shrink, so a long name ends in "…" and the arrow stays visible. */
+    .switcher { justify-content: flex-start; }
+    .switcher ::ng-deep .mdc-button__label { display: flex; align-items: center; min-width: 0; overflow: hidden; }
+    .switcher__client { flex: none; }
+    /* Phones: the "Client" pill becomes a small amber dot so the company name has room (screen readers still read "Client"). */
+    @media (max-width: 767.98px) {
+      .switcher { padding-inline: var(--space-2); }
+      .switcher .switcher__client { display: inline-block; width: 0.625rem; height: 0.625rem; padding: 0; border-radius: 50%; margin-right: var(--space-2); overflow: hidden; color: transparent; background: var(--color-warning-fg); }
+    }
+    .switcher__name { min-width: 0; font-weight: var(--weight-bold); font-size: var(--text-base); letter-spacing: -0.01em; /* bolder company name (Bilal, 14 Nov 2026) */ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .switcher__name--plain { display: block; max-width: 100%; }
     .switcher__client { margin-right: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--color-warning-bg); color: var(--color-warning-fg); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
     .switcher__hint { margin: var(--space-3) var(--space-4); color: var(--color-text-muted); font-size: var(--text-sm); }
