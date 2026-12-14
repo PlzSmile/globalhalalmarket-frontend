@@ -21,6 +21,8 @@ import { IconName } from '../../core/icons/icons';
 import { Logo } from '../../shared/ui/logo';
 import { AccessBanner } from '../../shared/ui/access-banner';
 import { LiveChanges } from '../../core/live/live-changes';
+import { HowToUseTab, openHowToUse } from '../../shared/ui/how-to-use';
+import { MatDialog } from '@angular/material/dialog';
 
 interface NavItem {
   readonly label: string;
@@ -52,7 +54,7 @@ function readSlim(): boolean {
   selector: 'hs-shell',
   imports: [
     RouterOutlet, RouterLink,
-    MatSidenavModule, MatToolbarModule, MatListModule, MatIconModule, MatButtonModule, MatMenuModule, MatTooltipModule, Logo, NotificationsBell, AccessBanner, CompanySwitcher,
+    MatSidenavModule, MatToolbarModule, MatListModule, MatIconModule, MatButtonModule, MatMenuModule, MatTooltipModule, Logo, NotificationsBell, AccessBanner, CompanySwitcher, HowToUseTab,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
@@ -63,6 +65,7 @@ export class Shell {
   protected readonly theme = inject(ThemeService);
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly isWide = toSignal(
     inject(BreakpointObserver).observe(WIDE_SCREEN).pipe(map((state) => state.matches)),
@@ -127,6 +130,12 @@ export class Shell {
   /** A link in the laid-over sidebar closes it. */
   protected afterNavigate(): void {
     if (!this.isWide()) this.overlayOpen.set(false);
+  }
+
+  /** The one minute video tour (also behind the side tab). */
+  protected howToUse(): void {
+    this.afterNavigate();
+    openHowToUse(this.dialog);
   }
 
   async logout(): Promise<void> {

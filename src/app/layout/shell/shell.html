@@ -45,6 +45,12 @@
         <mat-icon matListItemIcon svgIcon="external" />
         <span matListItemTitle>Public checker</span>
       </a>
+      <!-- 14 Dec 2026 (Bilal): the one minute video tour (phones have no side tab, so it is in the menu too) -->
+      <button mat-list-item type="button" (click)="howToUse()" data-test="how-to-use-link"
+              matTooltip="How to use" matTooltipPosition="right" [matTooltipDisabled]="!slim()">
+        <mat-icon matListItemIcon svgIcon="play" />
+        <span matListItemTitle>How to use</span>
+      </button>
       <!-- 14 Nov 2026: the help centre (public pages at /help), in a new tab so the app keeps its place. -->
       <a mat-list-item href="/help" target="_blank" rel="noopener" data-test="help-link"
          matTooltip="Help centre" matTooltipPosition="right" [matTooltipDisabled]="!slim()">
@@ -87,6 +93,7 @@
       </mat-menu>
     </mat-toolbar>
 
+    <hs-how-to-use-tab />
     <main class="shell__content" id="app-main" tabindex="-1">
       <hs-access-banner />
       <router-outlet />

@@ -102,6 +102,8 @@
   --mat-list-list-item-leading-icon-start-space: 15px; /* centred in the 48px slim item */
   --mat-list-list-item-leading-icon-end-space: var(--space-3);
 }
+/* 14 Dec 2026: "How to use" is a button (it opens a dialog), styled like the links around it */
+.shell__footer button.mdc-list-item { width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
 .is-slim .shell__nav, .is-slim .shell__footer { padding-inline: var(--space-2); }
 .shell__nav .mdc-list-item, .shell__footer .mdc-list-item {
   position: relative; z-index: 1; height: var(--item-h); border-radius: var(--radius-md); margin-bottom: 2px; overflow: hidden;

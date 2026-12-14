@@ -39,6 +39,13 @@ describe('Shell', () => {
     expect(fixture.nativeElement.querySelector('[data-test="avatar"]').textContent.trim()).toBe('A');
   });
 
+  it('has the How to use tab and a How to use menu item', () => {
+    const fixture = TestBed.createComponent(Shell);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-test="how-to-use-tab"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-test="how-to-use-link"]').textContent).toContain('How to use');
+  });
+
   it('makes the sidebar slim and full again from the round button, and remembers it', () => {
     localStorage.removeItem('hs-sidebar-slim');
     const fixture = TestBed.createComponent(Shell);
