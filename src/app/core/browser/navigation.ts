@@ -8,4 +8,9 @@ export class BrowserNavigation {
   assign(url: string): void {
     this.document.location.assign(url);
   }
+
+  /** A new empty tab, opened during the click so pop-up blockers allow it; the caller sets its address (16 Dec 2026). */
+  openTab(): Window | null {
+    return this.document.defaultView?.open('', '_blank') ?? null;
+  }
 }

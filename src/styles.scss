@@ -106,7 +106,7 @@ a { color: var(--color-link); }
   .cdk-global-overlay-wrapper:has(> .mat-mdc-dialog-panel) { align-items: flex-end !important; }
   .cdk-overlay-pane.mat-mdc-dialog-panel { width: 100% !important; max-width: 100% !important; max-height: 92dvh; }
   .mat-mdc-dialog-panel .mat-mdc-dialog-surface {
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
@@ -139,6 +139,9 @@ a { color: var(--color-link); }
 .mat-mdc-button-base:not(.mat-mdc-icon-button) { transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard); }
 .mat-mdc-button-base:not(.mat-mdc-icon-button):active { transform: scale(0.97); }
 .mat-mdc-unelevated-button.mat-primary:not(:disabled):hover { box-shadow: var(--shadow-md); }
+
+/* Dialogs: 5px corners (--radius-dialog, Bilal 16 Dec 2026). */
+.mat-mdc-dialog-container { --mat-dialog-container-shape: var(--radius-dialog); }
 
 /* Form fields: never wider than they need to be; white fill on the warm canvas. */
 .mat-mdc-form-field { --mat-form-field-outlined-container-shape: var(--radius-md); }

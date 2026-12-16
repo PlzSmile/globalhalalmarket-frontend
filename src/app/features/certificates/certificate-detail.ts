@@ -71,6 +71,10 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
         </div>
         <div class="actions">
           @if (fileOpens(c)) {
+            <!-- 16 Dec 2026 (Bilal): View opens the PDF in a new tab; Download keeps a copy. -->
+            <button mat-stroked-button type="button" class="btn" (click)="view()" [disabled]="busy()" data-test="view">
+              <mat-icon svgIcon="eye" /> View PDF
+            </button>
             <button mat-flat-button type="button" class="btn" (click)="download()" [disabled]="busy() || downloading()" data-test="download">
               @if (downloading()) {
                 <hs-loader class="btn-spinner" [inline]="true" label="Downloading" />
@@ -98,7 +102,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           <dl class="facts">
             <dt>Type</dt><dd data-test="type">{{ c.type_label ?? 'Halal' }}</dd>
             <dt>Supplier</dt><dd><a [routerLink]="['/suppliers', c.supplier.id]">{{ c.supplier.name }}</a></dd>
-            <dt>Certificate number</dt><dd class="mono">{{ c.certificate_number ?? '—' }}</dd>
+            @if (c.certificate_number) { <dt>Certificate number</dt><dd class="mono">{{ c.certificate_number }}</dd> } <!-- no empty row (Bilal, 16 Dec 2026) -->
             <dt>Issued</dt><dd>{{ c.issued_on ? date(c.issued_on) : '—' }}</dd>
             <dt>Expires</dt>
             <dd>{{ date(c.expires_on) }} @if (expiry(c.expires_on).text; as note) { <span [class]="'note note--' + expiry(c.expires_on).tone">{{ note }}</span> }</dd>
@@ -268,6 +272,24 @@ export class CertificateDetailPage implements OnInit {
     return certificate.ingredients.map((i) => i.name).join(', ');
   }
 
+  /** 16 Dec 2026 (Bilal): View opens the PDF in a new tab. The tab opens during the click (pop-up blockers), then gets a fresh 5-minute link. */
+  protected async view(): Promise<void> {
+    const tab = this.navigation.openTab();
+    let opened = false;
+    await this.run(async () => {
+      const link = await firstValueFrom(this.api.downloadLink(this.certificateId, true));
+      if (!link.url.startsWith('/files/certificates/') || tab === null) {
+        throw new Error('Unexpected view link'); // never navigate anywhere else
+      }
+      tab.opener = null;
+      tab.location.href = link.url;
+      opened = true;
+    }, 'The PDF could not be opened. Please try again.');
+    if (!opened) {
+      tab?.close();
+    }
+  }
+
   /** A fresh 5-minute link each time; the browser downloads it (attachment), the page stays. Never stored. */
   protected async download(): Promise<void> {
     if (this.downloading()) {
@@ -290,7 +312,18 @@ export class CertificateDetailPage implements OnInit {
     }
   }
 
+  /** 16 Dec 2026 (Bilal): ask first; an approved certificate starts counting for compliance at once. */
   protected async approve(): Promise<void> {
+    const data: ConfirmDialogData = {
+      title: 'Approve this certificate?',
+      message: 'Check the PDF and the details first. Once approved it counts for compliance in every product that uses these ingredients.',
+      confirmLabel: 'Approve certificate',
+      tone: 'primary',
+    };
+    const confirmed = await firstValueFrom(this.dialog.open(ConfirmDialog, { data, width: '440px', maxWidth: 'calc(100vw - 32px)' }).afterClosed());
+    if (confirmed !== true) {
+      return;
+    }
     await this.run(async () => {
       this.state.set({ kind: 'ready', certificate: await firstValueFrom(this.api.approve(this.certificateId)) });
       this.notify('Certificate approved.');

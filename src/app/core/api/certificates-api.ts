@@ -82,7 +82,8 @@ export class CertificatesApi {
     return this.http.post<ApiItem<CertificateDetail>>(`/api/v1/certificates/${id}/reject`, { reason }).pipe(map((r) => r.data));
   }
 
-  downloadLink(id: number): Observable<DownloadLink> {
-    return this.http.post<DownloadLink>(`/api/v1/certificates/${id}/download-link`, {});
+  /** view: open the PDF in the browser (View) instead of downloading it (16 Dec 2026). */
+  downloadLink(id: number, view = false): Observable<DownloadLink> {
+    return this.http.post<DownloadLink>(`/api/v1/certificates/${id}/download-link`, view ? { view: true } : {});
   }
 }

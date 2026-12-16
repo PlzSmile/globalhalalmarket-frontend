@@ -19,7 +19,8 @@ const CERT: CertificateDetail = { id: 1, status: 'pending', body: { id: 9, name:
 function setup(api: Record<string, unknown> = {}, dialogResult: unknown = true) {
   const certificates = { get: vi.fn(() => of(CERT)), approve: vi.fn(() => of({ ...CERT, status: 'approved' })), reject: vi.fn(() => of({ ...CERT, status: 'rejected' })),
     archive: vi.fn(() => of(undefined)), restore: vi.fn(() => of({ ...CERT, archived_at: null })), downloadLink: vi.fn(() => of({ url: '/files/certificates/1?signature=x', expires_at: 'soon' })), ...api };
-  const navigation = { assign: vi.fn() };
+  const tab = { location: { href: '' }, opener: {} as unknown, close: vi.fn() };
+  const navigation = { assign: vi.fn(), openTab: vi.fn(() => tab) };
   const snackBar = { open: vi.fn() };
   const dialog = { open: vi.fn(() => ({ afterClosed: () => of(dialogResult) })) };
   TestBed.configureTestingModule({
@@ -36,7 +37,7 @@ function setup(api: Record<string, unknown> = {}, dialogResult: unknown = true) 
   fixture.componentRef.setInput('id', '1');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const page = fixture.componentInstance as unknown as Record<string, any>;
-  return { fixture, page, certificates, navigation, snackBar, dialog, navigate, el: fixture.nativeElement as HTMLElement };
+  return { fixture, page, certificates, navigation, tab, snackBar, dialog, navigate, el: fixture.nativeElement as HTMLElement };
 }
 
 describe('CertificateDetailPage', () => {
@@ -63,10 +64,13 @@ describe('CertificateDetailPage', () => {
     const { fixture, page, certificates, snackBar, dialog } = setup();
     await settle(fixture);
     await page['approve']();
+    const confirm = (dialog.open.mock.calls[0] as unknown[])[1] as { data: { title: string; tone: string } };
+    expect(confirm.data.title).toBe('Approve this certificate?'); // asks first (Bilal, 16 Dec 2026)
+    expect(confirm.data.tone).toBe('primary');
     expect(certificates.approve).toHaveBeenCalledWith(1);
     expect(snackBar.open).toHaveBeenCalledWith('Certificate approved.', 'Close', { duration: 4000 });
     await page['reject']();
-    const data = (dialog.open.mock.calls[0] as unknown[])[1] as { data: { save: (reason: string) => unknown } };
+    const data = (dialog.open.mock.calls[1] as unknown[])[1] as { data: { save: (reason: string) => unknown } };
     data.data.save('Unreadable scan');
     expect(certificates.reject).toHaveBeenCalledWith(1, 'Unreadable scan');
   });
@@ -196,5 +200,45 @@ describe('CertificateDetailPage', () => {
       expect(el.querySelector('[data-test="scan-refresh"]')).toBeNull();
       expect(el.querySelector(`[data-test="scan-${scan}"]`)?.textContent).toContain(text);
     }
+  });
+  // 16 Dec 2026 (Bilal): a View button with an eye icon opens the PDF in a new tab; nothing is downloaded.
+  it('opens the PDF in a new tab through a fresh view link', async () => {
+    const { fixture, page, certificates, navigation, tab, el } = setup({ get: vi.fn(() => of({ ...CERT, file: { ...CERT.file, scan: 'clean' } })) });
+    await settle(fixture);
+    expect(el.querySelector('[data-test="view"]')?.textContent).toContain('View PDF');
+    await page['view']();
+    expect(navigation.openTab).toHaveBeenCalled();
+    expect(certificates.downloadLink).toHaveBeenCalledWith(1, true);
+    expect(tab.location.href).toBe('/files/certificates/1?signature=x');
+    expect(navigation.assign).not.toHaveBeenCalled();
+  });
+
+  it('closes the new tab and explains when the view link fails or points elsewhere', async () => {
+    const { fixture, page, tab, snackBar } = setup({ downloadLink: vi.fn(() => of({ url: 'https://evil.example/x.pdf', expires_at: 'soon' })) });
+    await settle(fixture);
+    await page['view']();
+    expect(tab.close).toHaveBeenCalled();
+    expect(tab.location.href).toBe('');
+    expect(snackBar.open).toHaveBeenCalledWith('The PDF could not be opened. Please try again.', 'Close', { duration: 6000 });
+  });
+
+  // 16 Dec 2026 (Bilal): no "Certificate number —" row when no number was saved.
+  it('hides the certificate number row when no number was saved', async () => {
+    const { fixture, el } = setup({ get: vi.fn(() => of({ ...CERT, certificate_number: null })) });
+    await settle(fixture);
+    expect(el.textContent).not.toContain('Certificate number');
+  });
+
+  it('shows the certificate number when there is one', async () => {
+    const { fixture, el } = setup();
+    await settle(fixture);
+    expect(el.textContent).toContain('Certificate number');
+    expect(el.textContent).toContain('HMC-1');
+  });
+  it('does not approve when the confirmation is cancelled', async () => {
+    const { fixture, page, certificates } = setup({}, false);
+    await settle(fixture);
+    await page['approve']();
+    expect(certificates.approve).not.toHaveBeenCalled();
   });
 });
