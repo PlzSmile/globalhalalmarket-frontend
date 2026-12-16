@@ -1,7 +1,8 @@
 /** Public list facts for the login page's side panel (GET /api/v1/highlights). */
 export type ChangeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
-export interface MarketCount { readonly name: string; readonly recognised: number; }
+/** One official list: authority short name, its market ("Gulf" for GAC) and the recognised bodies on it today. */
+export interface MarketCount { readonly name: string; readonly country: string; readonly recognised: number; }
 
 export interface ListChange {
   readonly body: string;

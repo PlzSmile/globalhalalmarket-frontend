@@ -50,6 +50,20 @@ describe('Login', () => {
     expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 
+  it('shows the loading dots inside the button, so the card does not jump while logging in (16 Dec 2026)', async () => {
+    let finish!: (v: unknown) => void;
+    auth.login.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const fixture = filled();
+    fixture.detectChanges();
+    const pending = fixture.componentInstance.submit();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('button.auth-submit hs-loader')).not.toBeNull();
+    expect(el.querySelectorAll('hs-loader').length).toBe(1);
+    finish(EMAIL_CHALLENGE);
+    await pending;
+  });
+
   it('with an authenticator app asks for its code and offers an email code instead', async () => {
     auth.login.mockResolvedValue(APP_CHALLENGE);
     api.loginEmailCode.mockReturnValue(of({ email_hint: 'a•••@example.com', resend_after: 30 }));

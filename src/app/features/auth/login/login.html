@@ -30,8 +30,10 @@
       <a routerLink="/forgot-password">Forgot password?</a>
     </div>
 
-    <button mat-flat-button class="auth-submit" type="submit" [disabled]="busy()">Log in</button>
-    @if (busy()) { <hs-loader label="Logging in" /> }
+    <!-- 16 Dec 2026 (Bilal: the screen blinked): the dots sit inside the button, so nothing below it moves. -->
+    <button mat-flat-button class="auth-submit" type="submit" [disabled]="busy()">
+      @if (busy()) { <hs-loader [inline]="true" label="Logging in" /> } @else { Log in }
+    </button>
   </form>
 
   <p class="auth-footer">New to Global Halal Market? <a routerLink="/register">Create an account</a></p>
@@ -60,14 +62,17 @@
           <mat-label>Recovery code</mat-label>
           <input matInput [formControl]="recovery" autocomplete="off" maxlength="20" placeholder="XXXXX-XXXXX" data-test="recovery-code" />
         </mat-form-field>
-        <button mat-flat-button class="auth-submit" type="submit" [disabled]="busy() || !recovery.value.trim()">Verify</button>
+        <button mat-flat-button class="auth-submit" type="submit" [disabled]="busy() || !recovery.value.trim()">
+          @if (busy()) { <hs-loader [inline]="true" label="Checking the code" /> } @else { Verify }
+        </button>
       </form>
     } @else {
       <hs-otp-input [label]="method() === 'email' ? 'Code from the email' : 'Code from the authenticator app'" [disabled]="busy()" [error]="codeWrong()"
                     (changed)="code.set($event)" (completed)="verify($event)" />
-      <button mat-flat-button class="auth-submit" type="button" (click)="verify()" [disabled]="busy() || code().length !== 6" data-test="verify">Verify</button>
+      <button mat-flat-button class="auth-submit" type="button" (click)="verify()" [disabled]="busy() || code().length !== 6" data-test="verify">
+        @if (busy()) { <hs-loader [inline]="true" label="Checking the code" /> } @else { Verify }
+      </button>
     }
-    @if (busy()) { <hs-loader label="Checking the code" /> }
 
     <div class="code__links">
       @if (method() === 'email') {

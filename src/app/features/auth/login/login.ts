@@ -34,6 +34,7 @@ const NOTICES: Record<string, string> = {
   templateUrl: './login.html',
   styles: `
     .auth-security { display: block; margin-top: var(--space-6); }
+    .auth-submit hs-loader { color: inherit; } /* the dots take the button's text colour */
     .code { display: grid; gap: var(--space-4); }
     .code__icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--color-primary-soft); color: var(--color-primary); }
     .code__icon mat-icon { width: 24px; height: 24px; }

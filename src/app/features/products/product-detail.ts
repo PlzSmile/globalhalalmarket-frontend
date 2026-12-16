@@ -42,7 +42,8 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     :host { display: grid; gap: var(--space-4); }
     .back { display: inline-flex; align-items: center; min-height: var(--touch-target); }
     .exported { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
-    .exported__market { padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--color-primary-soft); color: var(--color-text); font-weight: var(--weight-semibold); }
+    /* 16 Dec 2026 (Bilal): a clearly visible tag background (brand-50 was almost the page colour). */
+    .exported__market { padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: light-dark(var(--brand-100), var(--color-primary-soft)); border: 1px solid light-dark(color-mix(in srgb, var(--brand-500) 25%, transparent), var(--color-border)); color: var(--color-text); font-weight: var(--weight-semibold); line-height: 1.3; }
     .exported__edit { min-height: var(--touch-target); }
     .page-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
     .page-top__title { font-size: var(--text-2xl); letter-spacing: -0.02em; }
