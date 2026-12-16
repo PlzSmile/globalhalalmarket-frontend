@@ -97,3 +97,21 @@ export interface ComplianceSummary {
   readonly summary: { readonly overall: StatusCounts; readonly markets: readonly ({ readonly code: AuthorityCode } & StatusCounts)[] };
   readonly upcoming_expiries: readonly UpcomingExpiry[];
 }
+
+/** 15 Dec 2026: "Check a shipment" answer. ok null = not calculated yet. */
+export interface ShipmentCheckResult {
+  readonly ok: boolean | null;
+  readonly status: ComplianceStatus | null;
+  readonly market: AuthorityCode;
+  readonly authority: string;
+  readonly arrive_on: string;
+  readonly first_end: {
+    readonly date: string;
+    readonly ingredient: string;
+    readonly supplier: string;
+    readonly body: string;
+    readonly certificate_number: string | null;
+    readonly kind: 'certificate' | 'recognition';
+  } | null;
+  readonly reasons: readonly string[];
+}

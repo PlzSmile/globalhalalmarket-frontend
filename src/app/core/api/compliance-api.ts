@@ -3,7 +3,7 @@ import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { ApiItem } from '../models/auth';
 import { Paginated } from '../models/catalogue';
-import { ComplianceFilters, HistoryEntry, MarketBreakdown, ProductComplianceRow, StatusOnDate } from '../models/compliance';
+import { ComplianceFilters, HistoryEntry, MarketBreakdown, ProductComplianceRow, ShipmentCheckResult, StatusOnDate } from '../models/compliance';
 import { AuthorityCode } from '../models/markets';
 
 @Injectable({ providedIn: 'root' })
@@ -33,7 +33,23 @@ export class ComplianceApi {
     return this.http.get(`/api/v1/products/${id}/audit-pack`, { params, responseType: 'blob', observe: 'response' });
   }
 
+  /** 15 Dec 2026: is the product still OK in one market on the arrival date (ISO dates)? */
+  shipmentCheck(id: number, market: AuthorityCode, arriveOn: string, shipOn: string | null): Observable<ShipmentCheckResult> {
+    return this.http.get<ApiItem<ShipmentCheckResult>>(`/api/v1/products/${id}/shipment-check`, { params: shipmentParams(market, arriveOn, shipOn) }).pipe(map((r) => r.data));
+  }
+
+  /** The same answer as a one-page PDF (Pro and Consultant plans). */
+  shipmentCheckPdf(id: number, market: AuthorityCode, arriveOn: string, shipOn: string | null): Observable<HttpResponse<Blob>> {
+    const params = shipmentParams(market, arriveOn, shipOn).set('format', 'pdf');
+    return this.http.get(`/api/v1/products/${id}/shipment-check`, { params, responseType: 'blob', observe: 'response' });
+  }
+
   statusOn(id: number, isoDate: string): Observable<StatusOnDate> {
     return this.http.get<ApiItem<StatusOnDate>>(`/api/v1/compliance/products/${id}/history`, { params: new HttpParams().set('on', isoDate) }).pipe(map((r) => r.data));
   }
+}
+
+function shipmentParams(market: AuthorityCode, arriveOn: string, shipOn: string | null): HttpParams {
+  const params = new HttpParams().set('market', market).set('arrive_on', arriveOn);
+  return shipOn ? params.set('ship_on', shipOn) : params;
 }

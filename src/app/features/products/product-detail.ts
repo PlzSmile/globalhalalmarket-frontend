@@ -27,6 +27,7 @@ import { ComplianceBreakdown } from '../compliance/compliance-breakdown';
 import { ComplianceHistory } from '../compliance/compliance-history';
 import { ProductDialog, ProductDialogData } from './product-dialog';
 import { ShareDialog, ShareDialogData } from './share-dialog';
+import { ShipmentDialog, ShipmentDialogData } from './shipment-dialog';
 
 import { Skeleton } from '../../shared/ui/skeleton';
 import { onLiveChange } from '../../core/live/live-changes';
@@ -131,6 +132,12 @@ export class ProductDetailPage implements OnInit {
   protected shareWithBuyer(product: ProductDetail): void {
     const data: ShareDialogData = { productId: this.numericId(), productName: product.name, markets: this.auditPackMarkets().map((m) => m.market) };
     this.dialog.open(ShareDialog, { data, autoFocus: false, width: '640px', maxWidth: 'calc(100vw - 32px)' });
+  }
+
+  /** 15 Dec 2026: "Check a shipment", still OK in one market on the arrival date (the markets with a compliance result). */
+  protected checkShipment(product: ProductDetail): void {
+    const data: ShipmentDialogData = { productId: this.numericId(), productName: product.name, markets: this.auditPackMarkets().map((m) => m.market) };
+    this.dialog.open(ShipmentDialog, { data, autoFocus: false, width: '560px', maxWidth: 'calc(100vw - 32px)' });
   }
 
   protected readonly searchIngredients =(text: string): Observable<readonly NamedRef[]> => this.ingredients.search(text);
