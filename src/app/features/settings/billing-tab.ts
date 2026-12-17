@@ -35,12 +35,19 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
           <mat-card-content class="billing__summary">
             <p class="billing__line">
               @switch (b.state) {
-                @case ('trial') { Trial ({{ b.plan_label }} limits) — ends on {{ b.ends_on | date: 'd MMMM y' }} }
+                @case ('trial') { Free trial with everything in {{ b.plan_label }}, until {{ b.ends_on | date: 'd MMMM y' }} }
                 @case ('free') { Free {{ b.plan_label }} plan@if (b.ends_on) { — ends on {{ b.ends_on | date: 'd MMMM y' }}} }
                 @case ('subscribed') { {{ b.plan_label }}, {{ b.interval === 'yearly' ? 'paid yearly' : 'paid monthly' }} }
                 @case ('read_only') { Read-only — choose a plan to keep editing. Nothing has been deleted. }
               }
             </p>
+            @if (b.state === 'trial') {
+              <!-- 16 Dec 2026 (Bilal): say what the trial includes, so choosing a plan is clear. -->
+              <p class="billing__note" data-test="trial-includes">
+                @if (trialExtras(b).length) { Your trial includes {{ trialExtras(b).join(', ') }}. }
+                When the trial ends nothing is deleted: choose a plan to keep editing.
+              </p>
+            }
             @if (waiting()) { <p class="billing__note" role="status">Thank you! We are confirming your payment with Stripe…</p> }
             @if (waitedTooLong()) { <p class="billing__note" role="status">Your payment is still being confirmed (a Direct Debit can take a few days). Please refresh in a minute.</p> }
             @if (b.past_due) { <p class="billing__alert" role="alert">Payment failed — please update your payment method. Stripe will try again.</p> }
@@ -85,6 +92,7 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
                 <section class="billing__plan" [class.billing__plan--current]="isCurrent(b, p)" [class.billing__plan--recommended]="p.plan === 'pro'">
                   @if (p.plan === 'pro') { <span class="billing__ribbon" data-test="recommended"><mat-icon svgIcon="check" aria-hidden="true" />Recommended</span> }
                   <h3>{{ p.name }}</h3>
+                  @if (b.state === 'trial' && p.plan === b.plan) { <span class="billing__trial-tag" data-test="trial-plan">Same as your trial</span> }
                   @if (price(p); as cents) {
                     <p class="billing__price">{{ money(cents) }} <span>/ {{ interval() === 'yearly' ? 'year' : 'month' }}</span></p>
                   } @else {
@@ -165,6 +173,7 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
     .billing__limits mat-icon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--color-primary); }
     .billing__extra { font-weight: var(--weight-medium); }
     .billing__save { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-success-fg); }
+    .billing__trial-tag { justify-self: start; width: fit-content; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: light-dark(var(--brand-100), var(--color-primary-soft)); color: var(--color-text); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
     .billing__current { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-primary); }
     button { min-height: var(--touch-target); }
   `,
@@ -227,6 +236,11 @@ export class BillingTab implements OnInit {
 
   protected canBuy(p: OfferedPlan): boolean {
     return this.interval() === 'yearly' ? p.can_buy_yearly : p.can_buy_monthly;
+  }
+
+  /** What the trial's plan adds on top of its limits (its extras on the plan cards). */
+  protected trialExtras(b: Billing): readonly string[] {
+    return (b.plans.find((p) => p.plan === b.plan)?.extras ?? []).map((e) => e.charAt(0).toLowerCase() + e.slice(1)); // mid-sentence
   }
 
   protected isCurrent(b: Billing, p: OfferedPlan): boolean {

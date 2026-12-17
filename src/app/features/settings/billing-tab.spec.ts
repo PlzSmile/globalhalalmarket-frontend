@@ -33,7 +33,7 @@ async function render(billing: Billing, query: Record<string, string> = {}, api:
 describe('BillingTab', () => {
   it('shows the trial end, usage and plan prices', async () => {
     const { text } = await render(BASE);
-    expect(text()).toContain('Trial (Pro limits) — ends on 1 November 2026');
+    expect(text()).toContain('Free trial with everything in Pro, until 1 November 2026');
     expect(text()).toContain('3 suppliers'); // unlimited on the trial
     expect(text()).toContain('2 of 3 markets');
     expect(text()).toContain('£39');
@@ -108,6 +108,25 @@ describe('BillingTab after a failed checkout start', () => {
     const { fixture } = await render(BASE, { checkout: 'failed' });
     expect(document.body.textContent).toContain('the payment page did not open');
     fixture.destroy();
+  });
+
+  // 16 Dec 2026 (Bilal): the trial says what it includes and which plan card matches it.
+  it('says what the trial includes and marks the plan it matches', async () => {
+    const { fixture, text } = await render(BASE);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-test="trial-includes"]')?.textContent).toContain('Your trial includes audit pack PDF for each product.');
+    expect(text()).toContain('When the trial ends nothing is deleted');
+    const tags = el.querySelectorAll('[data-test="trial-plan"]');
+    expect(tags.length).toBe(1);
+    expect(tags[0].closest('section')?.querySelector('h3')?.textContent).toBe('Pro');
+    expect(text()).not.toContain('—'); // no dashes in copy
+  });
+
+  it('shows no trial line once subscribed', async () => {
+    const { fixture } = await render({ ...BASE, state: 'subscribed', interval: 'monthly' });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-test="trial-includes"]')).toBeNull();
+    expect(el.querySelector('[data-test="trial-plan"]')).toBeNull();
   });
 });
 
