@@ -7,6 +7,9 @@ export type BillingInterval = 'monthly' | 'yearly';
 export interface PlanLimits { readonly suppliers: number | null; readonly markets: number | null; readonly users: number; }
 export interface PlanUsage { readonly suppliers: number; readonly markets: number; readonly users: number; }
 
+/** A promo code's lower price (pence) and how long it lasts ("for the first 3 months"; null = every payment). */
+export interface PlanOffer { readonly price: number; readonly lasts_for: string | null; }
+
 export interface OfferedPlan {
   readonly plan: PlanKey;
   readonly name: string;
@@ -17,6 +20,9 @@ export interface OfferedPlan {
   /** Pence (GBP, excluding VAT); null when not offered. */
   readonly monthly: number | null;
   readonly yearly: number | null;
+  /** 20 Dec 2026: the offer price for this plan and period (same as /pricing), or null for the normal price. */
+  readonly offer_monthly: PlanOffer | null;
+  readonly offer_yearly: PlanOffer | null;
   /** Published to Stripe, so the checkout can open. */
   readonly can_buy_monthly: boolean;
   readonly can_buy_yearly: boolean;
@@ -37,7 +43,11 @@ export interface Billing {
   readonly usage: PlanUsage;
   readonly limits: PlanLimits;
   readonly plans: readonly OfferedPlan[];
+  /** 20 Dec 2026: what every plan includes (same list as /pricing), shown under the plan cards. */
+  readonly every_plan: readonly EveryPlanFeature[];
 }
+
+export interface EveryPlanFeature { readonly name: string; readonly text: string; }
 
 export interface Invoice { readonly id: string; readonly date: string; readonly total: number; readonly currency: string; readonly status: string; }
 

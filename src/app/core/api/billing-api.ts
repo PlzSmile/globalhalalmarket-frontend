@@ -9,8 +9,10 @@ import { Billing, BillingInterval, Invoice } from '../models/billing';
 export class BillingApi {
   private readonly http = inject(HttpClient);
 
-  show(): Observable<Billing> {
-    return this.http.get<ApiItem<Billing>>('/api/v1/billing').pipe(map((r) => r.data));
+  /** `promo` from a /pricing?promo=CODE link, so the plan cards show the price that code gives at checkout. */
+  show(promo?: string | null): Observable<Billing> {
+    const params = promo ? { promo } : undefined;
+    return this.http.get<ApiItem<Billing>>('/api/v1/billing', { params }).pipe(map((r) => r.data));
   }
 
   swap(plan: PlanKey, interval: BillingInterval): Observable<Billing> {

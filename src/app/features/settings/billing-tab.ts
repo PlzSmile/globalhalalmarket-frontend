@@ -12,7 +12,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { BillingApi } from '../../core/api/billing-api';
 import { AccessService } from '../../core/billing/access.service';
-import { Billing, BillingInterval, Invoice, OfferedPlan, PlanLimits } from '../../core/models/billing';
+import { Billing, BillingInterval, Invoice, OfferedPlan, PlanLimits, PlanOffer } from '../../core/models/billing';
 import { PlanKey } from '../../core/models/auth';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
 import { Skeleton } from '../../shared/ui/skeleton';
@@ -93,8 +93,22 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
                   @if (p.plan === 'pro') { <span class="billing__ribbon" data-test="recommended"><mat-icon svgIcon="check" aria-hidden="true" />Recommended</span> }
                   <h3>{{ p.name }}</h3>
                   @if (b.state === 'trial' && p.plan === b.plan) { <span class="billing__trial-tag" data-test="trial-plan">Same as your trial</span> }
+                  <!-- 20 Dec 2026 (Bilal): the same price cards as /pricing, with the offer price, how long it lasts, then the normal price. -->
                   @if (price(p); as cents) {
-                    <p class="billing__price">{{ money(cents) }} <span>/ {{ interval() === 'yearly' ? 'year' : 'month' }}</span></p>
+                    @let deal = offer(p);
+                    @let shown = deal ? deal.price : cents;
+                    <p class="billing__price" [attr.data-test]="deal ? 'deal' : null">
+                      <span class="billing__currency">£</span><span class="billing__whole">{{ whole(shown) }}</span>@if (pence(shown); as pp) {<span class="billing__pence">.{{ pp }}</span>}
+                      <span class="billing__per">per {{ interval() === 'yearly' ? 'year' : 'month' }} excl. VAT</span>
+                    </p>
+                    @if (deal) {
+                      @if (deal.lasts_for) {
+                        <p class="billing__for">{{ deal.lasts_for }}</p>
+                        <p class="billing__then">Then {{ money(cents) }} per {{ interval() === 'yearly' ? 'year' : 'month' }}</p>
+                      } @else {
+                        <p class="billing__then">Normally {{ money(cents) }} per {{ interval() === 'yearly' ? 'year' : 'month' }}</p>
+                      }
+                    }
                   } @else {
                     <p class="billing__price billing__price--none">Not offered {{ interval() }}</p>
                   }
@@ -105,9 +119,10 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
                     <li><mat-icon svgIcon="check" aria-hidden="true" />{{ p.limits.markets === null ? 'Every export market we follow' : (p.limits.markets === 1 ? '1 export market of your choice' : p.limits.markets + ' export markets of your choice') }}</li>
                     <li><mat-icon svgIcon="check" aria-hidden="true" />{{ p.limits.users }} users</li>
                     @for (e of p.extras; track e) { <li class="billing__extra"><mat-icon svgIcon="check" aria-hidden="true" />{{ e }}</li> }
-                    <li><mat-icon svgIcon="check" aria-hidden="true" />Everything every plan includes</li>
+                    <li><mat-icon svgIcon="check" aria-hidden="true" />Everything in “Every plan includes” below</li>
                   </ul>
                   @if (b.can_manage) {
+                    <!-- Buttons line up at the bottom of each card, like /pricing (Bilal, 20 Dec 2026). -->
                     @if (isCurrent(b, p)) {
                       <span class="billing__current">Your plan</span>
                     } @else if (canBuy(p) && !b.cancelled) {
@@ -117,6 +132,17 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
                 </section>
               }
             </div>
+            @if (b.every_plan.length) {
+              <!-- 20 Dec 2026 (Bilal): the list behind "Everything in Every plan includes", same as /pricing. -->
+              <section class="billing__every" aria-labelledby="every-plan" data-test="every-plan">
+                <h3 id="every-plan">Every plan includes</h3>
+                <ul>
+                  @for (f of b.every_plan; track f.name) {
+                    <li><mat-icon svgIcon="check" aria-hidden="true" /><div><strong>{{ f.name }}</strong><span>{{ f.text }}</span></div></li>
+                  }
+                </ul>
+              </section>
+            }
           </mat-card-content>
         </mat-card>
 
@@ -155,7 +181,7 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
     .billing__toggle ::ng-deep .mat-button-toggle-button { min-height: var(--touch-target); }
     .billing__plans { display: grid; gap: var(--space-5) var(--space-3); margin-top: var(--space-5); grid-template-columns: 1fr; }
     @media (min-width: 768px) { .billing__plans { grid-template-columns: repeat(3, 1fr); } }
-    .billing__plan { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+    .billing__plan { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
     .billing__plan--current { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
     /* Pro is the plan we suggest (Bilal, 3 Nov 2026): a soft green card with a tag on its top edge. */
     .billing__plan { position: relative; }
@@ -165,16 +191,33 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
       font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: 0.02em; box-shadow: 0 4px 10px -4px var(--color-primary); }
     .billing__ribbon mat-icon { width: 14px; height: 14px; }
     .billing__plan h3 { margin: 0; font-size: var(--text-lg); }
-    .billing__price { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); }
-    .billing__price span { font-size: var(--text-sm); font-weight: var(--weight-regular); color: var(--color-text-muted); }
+    .billing__price { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 2px; line-height: 1; color: var(--color-text); }
+    .billing__currency, .billing__pence { font-size: var(--text-xl); font-weight: var(--weight-bold); }
+    .billing__whole { font-size: var(--text-4xl, 2.75rem); font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight); }
+    .billing__per { margin-inline-start: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
     .billing__price--none { font-size: var(--text-sm); color: var(--color-text-muted); }
+    .billing__for { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+    .billing__then { margin: 0; font-size: var(--text-base); font-weight: var(--weight-bold); }
+    .billing__plan > button, .billing__plan > .billing__current { margin-top: auto; }
+    .billing__plan > button { width: 100%; }
     .billing__limits { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
     .billing__limits li { display: flex; align-items: flex-start; gap: var(--space-2); }
     .billing__limits mat-icon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--color-primary); }
     .billing__extra { font-weight: var(--weight-medium); }
     .billing__save { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-success-fg); }
     .billing__trial-tag { justify-self: start; width: fit-content; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: light-dark(var(--brand-100), var(--color-primary-soft)); color: var(--color-text); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
-    .billing__current { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-primary); }
+.billing__every { margin-top: var(--space-6); }
+    .billing__every h3 { margin: 0 0 var(--space-3); font-size: var(--text-lg); }
+    .billing__every ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: 1fr; }
+    @media (min-width: 768px) { .billing__every ul { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1200px) { .billing__every ul { grid-template-columns: repeat(3, 1fr); } }
+    .billing__every li { display: flex; gap: var(--space-2); align-items: flex-start; }
+    .billing__every mat-icon { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--color-primary); }
+    .billing__every div { display: grid; gap: 2px; }
+    .billing__every strong { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+    .billing__every span { font-size: var(--text-sm); color: var(--color-text-muted); }
+    @media (max-width: 767px) { .billing__every strong, .billing__every span { font-size: var(--text-base); } }
+        .billing__current { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-primary); }
     button { min-height: var(--touch-target); }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -224,6 +267,20 @@ export class BillingTab implements OnInit {
 
   protected price(p: OfferedPlan): number | null {
     return this.interval() === 'yearly' ? p.yearly : p.monthly;
+  }
+
+  /** The offer price for the shown period, or null (no offer, or it does not cover this plan and period). */
+  protected offer(p: OfferedPlan): PlanOffer | null {
+    return (this.interval() === 'yearly' ? p.offer_yearly : p.offer_monthly) ?? null;
+  }
+
+  protected whole(pence: number): string {
+    return Math.floor(pence / 100).toLocaleString('en-GB');
+  }
+
+  /** "99" for £14.99; null for a whole-pound price (shown as £15, like /pricing). */
+  protected pence(pence: number): string | null {
+    return pence % 100 === 0 ? null : String(pence % 100).padStart(2, '0');
   }
 
   /** Pence saved a year by paying yearly; shown only on the Yearly view, like the public Pricing page. */
@@ -295,7 +352,7 @@ export class BillingTab implements OnInit {
 
   private async load(): Promise<void> {
     try {
-      const b = await firstValueFrom(this.api.show());
+      const b = await firstValueFrom(this.api.show(this.route.snapshot.queryParamMap.get('promo')));
       this.billing.set(b);
       if (b.interval !== null) {
         this.interval.set(b.interval);

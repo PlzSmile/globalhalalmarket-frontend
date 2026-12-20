@@ -8,11 +8,12 @@ import { AccessService } from '../../core/billing/access.service';
 import { Billing, OfferedPlan } from '../../core/models/billing';
 import { settle } from '../../../testing/settle';
 
-const STARTER: OfferedPlan = { plan: 'starter', name: 'Starter', description: null, extras: [], limits: { suppliers: 50, markets: 2, users: 2 }, monthly: 3900, yearly: 39000, can_buy_monthly: true, can_buy_yearly: true };
-const PRO: OfferedPlan = { plan: 'pro', name: 'Pro', description: null, extras: ['Audit pack PDF for each product'], limits: { suppliers: null, markets: 3, users: 5 }, monthly: 7900, yearly: 79000, can_buy_monthly: true, can_buy_yearly: true };
+const STARTER: OfferedPlan = { plan: 'starter', name: 'Starter', description: null, extras: [], limits: { suppliers: 50, markets: 2, users: 2 }, monthly: 3900, yearly: 39000, can_buy_monthly: true, can_buy_yearly: true, offer_monthly: null, offer_yearly: null };
+const PRO: OfferedPlan = { plan: 'pro', name: 'Pro', description: null, extras: ['Audit pack PDF for each product'], limits: { suppliers: null, markets: 3, users: 5 }, monthly: 7900, yearly: 79000, can_buy_monthly: true, can_buy_yearly: true, offer_monthly: null, offer_yearly: null };
 const BASE: Billing = {
   state: 'trial', plan: 'pro', plan_label: 'Pro', interval: null, ends_on: '2026-11-01', next_payment: null, cancelled: false, past_due: false, can_manage: true,
   usage: { suppliers: 3, markets: 2, users: 1 }, limits: { suppliers: null, markets: 3, users: 5 }, plans: [STARTER, PRO],
+  every_plan: [{ name: 'Certificate PDF reading', text: 'Upload a PDF and the body, number and dates are filled in for you to check.' }],
 };
 
 async function render(billing: Billing, query: Record<string, string> = {}, api: Partial<Record<keyof BillingApi, unknown>> = {}) {
@@ -41,12 +42,29 @@ describe('BillingTab', () => {
     expect(text()).toContain('Choose Starter');
   });
 
+  it('shows the offer price, how long it lasts and the normal price, like /pricing (20 Dec 2026)', async () => {
+    const { fixture, text } = await render({ ...BASE, plans: [{ ...STARTER, monthly: 1999, offer_monthly: { price: 999, lasts_for: 'for the first 3 months' } }, PRO] });
+    const deal = (fixture.nativeElement as HTMLElement).querySelector('[data-test="deal"]');
+    expect(deal?.textContent?.replace(/\s+/g, '')).toContain('£9.99permonthexcl.VAT');
+    expect(text()).toContain('for the first 3 months');
+    expect(text()).toContain('Then £19.99 per month');
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-test="deal"]').length).toBe(1); // Pro has no offer
+  });
+
+  it('asks for the prices of a /pricing?promo= code', async () => {
+    const { billingApi } = await render(BASE, { promo: 'LAUNCH20' });
+    expect(billingApi.show).toHaveBeenCalledWith('LAUNCH20');
+  });
+
   it('plan cards show the same extras and wording as the public Pricing page (5 Dec 2026)', async () => {
     const { text } = await render(BASE);
     expect(text()).toContain('2 export markets of your choice');
     expect(text()).toContain('Unlimited suppliers');
     expect(text()).toContain('Audit pack PDF for each product');
-    expect(text()).toContain('Everything every plan includes');
+    expect(text()).toContain('Everything in “Every plan includes” below');
+    expect(text()).toContain('Every plan includes');
+    expect(text()).toContain('Certificate PDF reading');
+    expect(text()).toContain('the body, number and dates are filled in');
     expect(text()).not.toContain('You save'); // only on the Yearly view
   });
 
