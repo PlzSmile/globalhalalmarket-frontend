@@ -52,6 +52,15 @@ describe('CertificateDetailPage', () => {
     expect(el.textContent).toContain('Pending review');
   });
 
+  it('opens the what-if for the certifier (21 Dec 2026)', async () => {
+    const { fixture, el, dialog } = setup();
+    await settle(fixture);
+
+    (el.querySelector('[data-test="what-if"]') as HTMLButtonElement).click();
+    const data = (dialog.open.mock.calls[0] as unknown[])[1] as { data: { bodyId: number; bodyName: string } };
+    expect(data.data).toEqual({ bodyId: 9, bodyName: 'Halal Monitoring Committee' });
+  });
+
   it('downloads through a fresh signed link without storing it', async () => {
     const { fixture, page, certificates, navigation } = setup();
     await settle(fixture);

@@ -115,3 +115,13 @@ export interface ShipmentCheckResult {
   } | null;
   readonly reasons: readonly string[];
 }
+
+/** 21 Dec 2026: "What if this Halal Certifier lost its recognition?" One entry per market where it is recognised today. */
+export interface WhatIfMarket {
+  readonly market: AuthorityCode;
+  readonly authority: string;
+  readonly turns_red: readonly { readonly id: number; readonly name: string }[];
+  readonly stays_ok: readonly { readonly id: number; readonly name: string }[];
+}
+
+export interface WhatIfResult { readonly body: string; readonly markets: readonly WhatIfMarket[]; }

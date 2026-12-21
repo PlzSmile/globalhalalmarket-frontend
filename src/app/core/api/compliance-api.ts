@@ -3,7 +3,7 @@ import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { ApiItem } from '../models/auth';
 import { Paginated } from '../models/catalogue';
-import { ComplianceFilters, HistoryEntry, MarketBreakdown, ProductComplianceRow, ShipmentCheckResult, StatusOnDate } from '../models/compliance';
+import { ComplianceFilters, HistoryEntry, MarketBreakdown, ProductComplianceRow, ShipmentCheckResult, StatusOnDate, WhatIfResult } from '../models/compliance';
 import { AuthorityCode } from '../models/markets';
 
 @Injectable({ providedIn: 'root' })
@@ -31,6 +31,11 @@ export class ComplianceApi {
   auditPack(id: number, market: AuthorityCode, format: 'zip' | 'pdf' | 'csv' = 'zip'): Observable<HttpResponse<Blob>> {
     const params = new HttpParams().set('market', market).set('format', format);
     return this.http.get(`/api/v1/products/${id}/audit-pack`, { params, responseType: 'blob', observe: 'response' });
+  }
+
+  /** 21 Dec 2026: which products would turn red if this certifier lost its recognition (read-only). */
+  whatIf(bodyId: number): Observable<WhatIfResult> {
+    return this.http.get<ApiItem<WhatIfResult>>(`/api/v1/what-if/bodies/${bodyId}`).pipe(map((r) => r.data));
   }
 
   /** 15 Dec 2026: is the product still OK in one market on the arrival date (ISO dates)? */

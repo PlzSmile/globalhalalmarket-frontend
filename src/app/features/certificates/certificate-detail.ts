@@ -17,6 +17,8 @@ import { CertificateStatusBadge } from '../../shared/ui/certificate-status-badge
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
 import { NameDialog, NameDialogData } from '../../shared/ui/name-dialog';
 import { CertificateDialog, CertificateDialogData } from './certificate-dialog';
+import { WhatIfDialog, WhatIfDialogData } from './what-if-dialog';
+import { NamedRef } from '../../core/models/catalogue';
 
 import { Loader } from '../../shared/ui/loader';
 import { Skeleton } from '../../shared/ui/skeleton';
@@ -91,6 +93,10 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           } @else {
             @if (c.status !== 'approved') { <button mat-stroked-button type="button" class="btn" (click)="approve()" [disabled]="busy()" data-test="approve">Approve</button> }
             @if (c.status !== 'rejected') { <button mat-stroked-button type="button" class="btn" (click)="reject()" [disabled]="busy()" data-test="reject">Reject</button> }
+            @if (c.body && (!c.type || c.type === 'halal')) {
+              <!-- 21 Dec 2026: what if this certifier lost its recognition? Read-only. -->
+              <button mat-stroked-button type="button" class="btn" (click)="whatIf(c.body)" data-test="what-if">What if it lost recognition?</button>
+            }
             <button mat-stroked-button type="button" class="btn" (click)="edit(c)" [disabled]="busy()" data-test="edit">Edit</button>
             <button mat-stroked-button type="button" class="btn" (click)="archiveCertificate()" [disabled]="busy()" data-test="archive">Archive</button>
           }
@@ -400,5 +406,11 @@ export class CertificateDetailPage implements OnInit {
 
   private notify(message: string): void {
     this.snackBar.open(message, 'Close', { duration: 4000 });
+  }
+
+  /** 21 Dec 2026: which of our products would turn red if this certifier lost its recognition. */
+  protected whatIf(body: NamedRef): void {
+    const data: WhatIfDialogData = { bodyId: body.id, bodyName: body.name };
+    this.dialog.open(WhatIfDialog, { data, autoFocus: false, width: '560px', maxWidth: 'calc(100vw - 32px)' });
   }
 }
