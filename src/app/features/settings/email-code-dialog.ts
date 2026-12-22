@@ -6,7 +6,6 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MeApi } from '../../core/api/me-api';
 import { errorMessage } from '../../shared/forms/error-message';
-import { Loader } from '../../shared/ui/loader';
 import { OtpInput } from '../../shared/ui/otp-input';
 
 /**
@@ -15,7 +14,7 @@ import { OtpInput } from '../../shared/ui/otp-input';
  */
 @Component({
   selector: 'hs-email-code-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatIconModule, Loader, OtpInput],
+  imports: [MatButtonModule, MatDialogModule, MatIconModule, OtpInput],
   template: `
     <h2 mat-dialog-title class="title"><span class="title__icon" aria-hidden="true"><mat-icon svgIcon="mail" /></span>Confirm it's you</h2>
     <mat-dialog-content class="content">
@@ -26,14 +25,13 @@ import { OtpInput } from '../../shared/ui/otp-input';
       }
       @if (error(); as message) { <p class="notice notice--error" role="alert" data-test="code-error">{{ message }}</p> }
       <hs-otp-input label="Code from the email" [disabled]="busy() || !hint()" [error]="wrong()" (changed)="code.set($event)" (completed)="verify($event)" />
-      @if (busy()) { <hs-loader label="Checking" /> }
       <button mat-button type="button" class="resend" (click)="send()" [disabled]="busy() || resendIn() > 0" data-test="resend">
         {{ resendIn() > 0 ? 'Send a new code in ' + resendIn() + ' s' : 'Send a new code' }}
       </button>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close>Cancel</button>
-      <button mat-flat-button type="button" (click)="verify()" [disabled]="busy() || code().length !== 6" data-test="verify">Verify</button>
+      <button mat-flat-button type="button" (click)="verify()" [class.hs-waiting]="busy() && code().length === 6" [disabled]="busy() || code().length !== 6" data-test="verify">Verify</button>
     </mat-dialog-actions>
   `,
   styles: `

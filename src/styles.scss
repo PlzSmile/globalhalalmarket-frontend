@@ -83,6 +83,9 @@ a { color: var(--color-link); }
 /* A thin green square around the icon (Bilal); the 44px button around it stays easy to tap. */
 .picker-option__edit .mat-icon.mat-icon { box-sizing: border-box; width: 30px; height: 30px; margin: 0; padding: 5px; border: 1px solid var(--color-primary); color: inherit; }
 .picker-option__edit:hover .mat-icon.mat-icon { background: var(--color-primary-soft); }
+/* Suppliers that do not match the search stay below the matches. */
+.picker-panel .mat-mdc-optgroup .mat-mdc-option { padding-inline-start: var(--space-4); }
+.picker-panel .mat-mdc-optgroup-label { min-height: 36px; border-top: 1px solid var(--color-border); font-size: var(--text-xs); color: var(--color-text-muted); }
 .picker-option__wait { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; }
 
 .visually-hidden {
@@ -270,6 +273,21 @@ a { color: var(--color-link); }
   50% { background-size: calc(100% / 3) 100%, calc(100% / 3) 0%, calc(100% / 3) 100%; }
   66% { background-size: calc(100% / 3) 100%, calc(100% / 3) 100%, calc(100% / 3) 0%; }
 }
+
+/* 22 Dec 2026 (Bilal): the pressed button shows the three dots while the server works (core/http/button-wait.ts).
+   Its words stay in place, unseen, so the button keeps its size and its name for screen readers. */
+.hs-waiting { position: relative; pointer-events: none; }
+.hs-waiting > * { opacity: 0 !important; }
+.hs-waiting:not(.mat-mdc-button-base) { color: transparent !important; }
+.hs-waiting::after {
+  content: ''; position: absolute; inset: 0; margin: auto; width: 28px; max-width: 70%; aspect-ratio: 4; color: inherit;
+  --_g: no-repeat radial-gradient(circle closest-side, currentColor 90%, transparent);
+  background: var(--_g) 0% 50%, var(--_g) 50% 50%, var(--_g) 100% 50%;
+  background-size: calc(100% / 3) 100%;
+  animation: hs-boot-dots 1s infinite linear;
+}
+.hs-waiting:disabled::after, .hs-waiting:not(.mat-mdc-button-base)::after { color: var(--color-primary); }
+@media (prefers-reduced-motion: reduce) { .hs-waiting::after { animation: none; } }
 
 /* 21 Dec 2026: small number badge (e.g. my open actions in the sidebar) */
 .hs-count-badge { box-sizing: border-box; line-height: 1; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 var(--space-1); border-radius: var(--radius-pill); background: var(--color-danger-fg); color: var(--color-text-inverse); font-size: var(--text-xs); font-weight: 600; }

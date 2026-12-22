@@ -64,7 +64,6 @@
   </mat-form-field>
 
   <button mat-flat-button class="auth-submit" type="submit" [disabled]="busy()">Create account</button>
-  @if (busy()) { <hs-loader label="Creating your account" /> }
 </form>
 
 <hs-security-badge class="auth-security" />

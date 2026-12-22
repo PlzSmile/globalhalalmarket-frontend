@@ -8,6 +8,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { CompaniesApi } from '../../core/api/companies-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { SwitchableCompanies } from '../../core/models/auth';
+import { ButtonWait } from '../../core/http/button-wait';
 import { NameDialog, NameDialogData } from '../../shared/ui/name-dialog';
 
 /**
@@ -70,6 +71,7 @@ import { NameDialog, NameDialogData } from '../../shared/ui/name-dialog';
 })
 export class CompanySwitcher {
   protected readonly auth = inject(AuthService);
+  private readonly buttonWait = inject(ButtonWait);
   private readonly api = inject(CompaniesApi);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -111,6 +113,7 @@ export class CompanySwitcher {
 
   /** A full reload: lists, counts and caches all belong to the company just chosen. */
   protected reload(): void {
+    this.buttonWait.hold();
     window.location.assign('/app/dashboard');
   }
 }

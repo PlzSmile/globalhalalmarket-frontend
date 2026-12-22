@@ -12,11 +12,10 @@ import { MarketsApi } from '../../core/api/markets-api';
 import { AuthorityCode, MarketOption } from '../../core/models/markets';
 import { applyServerErrorsOr } from '../../shared/forms/server-errors';
 
-import { Loader } from '../../shared/ui/loader';
 /** Tick the export markets and save. Used in the dashboard dialog and in Settings → Markets. */
 @Component({
   selector: 'hs-market-picker',
-  imports: [Loader, ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatIconModule, MatTooltipModule],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatIconModule, MatTooltipModule],
   template: `
     <form class="picker" [class.picker--compact]="!showNotes()" [formGroup]="form" (ngSubmit)="save()" novalidate>
       <fieldset class="picker__list">
@@ -46,7 +45,6 @@ import { Loader } from '../../shared/ui/loader';
           <button mat-flat-button type="submit" [disabled]="busy()" data-test="save-markets">Save markets</button>
         </div>
       }
-      @if (busy()) { <hs-loader label="Saving markets" /> }
     </form>
   `,
   styles: `

@@ -53,6 +53,22 @@ describe('LinkPicker', () => {
     expect(picker['text'].value).toBe('');
   });
 
+  it('keeps the records that do not match below the matches when asked to', () => {
+    const { fixture, picker, search } = render([4]);
+    fixture.componentRef.setInput('othersLabel', 'Other suppliers');
+    fixture.detectChanges();
+    const all: readonly NamedRef[] = [...RESULTS, { id: 3, name: 'Beef stock' }, { id: 4, name: 'Linked already' }];
+    (search as unknown as ReturnType<typeof vi.fn>).mockImplementation((text: string) => of(text ? RESULTS : all));
+    picker['text'].setValue('gel');
+    vi.advanceTimersByTime(250);
+    expect(picker['options']()).toEqual(RESULTS);
+    expect(picker['others']()).toEqual([{ id: 3, name: 'Beef stock' }]);
+    picker['text'].setValue('');
+    vi.advanceTimersByTime(250);
+    expect(picker['options']()).toHaveLength(3);
+    expect(picker['others']()).toEqual([]);
+  });
+
   it('edits an option without picking it', () => {
     const { fixture, picker, picked } = render();
     fixture.componentRef.setInput('editable', true);

@@ -89,7 +89,6 @@ const FILE_MESSAGE = 'Choose a CSV file (max 2 MB).';
                 <button mat-flat-button type="button" class="btn" (click)="runImport()" [disabled]="!p.can_import || busy() !== null" data-test="run-import">Import</button>
                 <button mat-button type="button" class="btn" (click)="reset()" [disabled]="busy() !== null">Choose another file</button>
               </div>
-              @if (busy() === 'importing') { <hs-loader label="Importing" /> }
             </section>
           }
         }

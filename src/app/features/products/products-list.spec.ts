@@ -15,7 +15,7 @@ function page(items: readonly ProductListItem[], total = items.length): Paginate
   return { data: items, meta: { current_page: 1, last_page: Math.max(1, Math.ceil(total / 25)), per_page: 25, total } };
 }
 
-const SAUSAGE: ProductListItem = { id: 7, name: 'Chicken sausage', sku: 'CS-500', ingredients_count: 3 };
+const SAUSAGE: ProductListItem = { id: 7, name: 'Chicken sausage', sku: 'CS-500', ingredients_count: 3, added_on: '2026-12-22' };
 
 function setup(list: ReturnType<typeof vi.fn>, query: Record<string, string> = {}, dialogResult: unknown = undefined) {
   const dialog = { open: vi.fn(() => ({ afterClosed: () => of(dialogResult) })) };
@@ -47,6 +47,7 @@ describe('ProductsList', () => {
     expect(link.textContent).toContain('Chicken sausage');
     expect(link.getAttribute('href')).toContain('/products/7');
     expect(el.textContent).toContain('CS-500');
+    expect(el.querySelector('tbody td')?.textContent).toBe('22 Dec 2026'); // the date comes first
   });
 
   it('shows the empty state for a new company and a no-match message for a search', async () => {

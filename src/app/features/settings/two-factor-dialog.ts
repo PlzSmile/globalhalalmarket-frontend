@@ -9,7 +9,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MeApi } from '../../core/api/me-api';
 import { TwoFactorSetup } from '../../core/models/auth';
 import { errorMessage } from '../../shared/forms/error-message';
-import { Loader } from '../../shared/ui/loader';
 import { OtpInput } from '../../shared/ui/otp-input';
 
 export type TwoFactorDialogMode = 'setup' | 'recovery' | 'disable';
@@ -21,7 +20,7 @@ export type TwoFactorDialogMode = 'setup' | 'recovery' | 'disable';
  */
 @Component({
   selector: 'hs-two-factor-dialog',
-  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, Loader, OtpInput],
+  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, OtpInput],
   template: `
     <h2 mat-dialog-title>{{ title() }}</h2>
     <mat-dialog-content class="content">
@@ -56,7 +55,6 @@ export type TwoFactorDialogMode = 'setup' | 'recovery' | 'disable';
           <button mat-stroked-button type="button" (click)="copy()">{{ copied() ? 'Copied' : 'Copy the codes' }}</button>
         }
       }
-      @if (busy()) { <hs-loader label="Please wait" /> }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       @switch (step()) {
@@ -66,7 +64,7 @@ export type TwoFactorDialogMode = 'setup' | 'recovery' | 'disable';
         }
         @case ('scan') {
           <button mat-button type="button" mat-dialog-close>Cancel</button>
-          <button mat-flat-button type="button" (click)="confirm()" [disabled]="busy() || code().length !== 6" data-test="tf-verify">Verify</button>
+          <button mat-flat-button type="button" (click)="confirm()" [class.hs-waiting]="busy()" [disabled]="busy() || code().length !== 6" data-test="tf-verify">Verify</button>
         }
         @case ('codes') { <button mat-flat-button type="button" (click)="ref.close(true)" data-test="tf-done">I saved them</button> }
       }

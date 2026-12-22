@@ -15,6 +15,7 @@ import { AccessService } from '../../core/billing/access.service';
 import { Billing, BillingInterval, Invoice, OfferedPlan, PlanLimits, PlanOffer } from '../../core/models/billing';
 import { PlanKey } from '../../core/models/auth';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog';
+import { ButtonWait } from '../../core/http/button-wait';
 import { Skeleton } from '../../shared/ui/skeleton';
 
 const POLL_MS = 3000;
@@ -223,6 +224,7 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BillingTab implements OnInit {
+  private readonly buttonWait = inject(ButtonWait);
   private readonly api = inject(BillingApi);
   private readonly access = inject(AccessService);
   private readonly snackBar = inject(MatSnackBar);
@@ -311,6 +313,7 @@ export class BillingTab implements OnInit {
   protected async choose(b: Billing, p: OfferedPlan): Promise<void> {
     if (b.state !== 'subscribed') {
       const promo = this.route.snapshot.queryParamMap.get('promo'); // from a /pricing?promo=CODE link; the server applies it if it fits
+      this.buttonWait.hold();
       window.location.assign(this.api.checkoutUrl(p.plan, this.interval()) + (promo ? `?promo=${encodeURIComponent(promo)}` : ''));
       return;
     }
@@ -334,7 +337,9 @@ export class BillingTab implements OnInit {
   protected async updateCard(): Promise<void> {
     this.busy.set(true);
     try {
-      window.location.assign(await firstValueFrom(this.api.paymentMethodUrl()));
+      const url = await firstValueFrom(this.api.paymentMethodUrl());
+      this.buttonWait.hold();
+      window.location.assign(url);
     } catch {
       this.snackBar.open('Stripe could not be reached. Please try again.', 'Close', { duration: 6000 });
     } finally {

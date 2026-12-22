@@ -8,10 +8,9 @@ import { MatInputModule } from '@angular/material/input';
 import { AuthApi } from '../../../core/api/auth-api';
 import { applyServerErrors, clearServerErrors, serverError } from '../../../shared/forms/server-errors';
 
-import { Loader } from '../../../shared/ui/loader';
 @Component({
   selector: 'hs-forgot-password',
-  imports: [Loader, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
     <h1 class="auth-title">Forgot your password?</h1>
     <p class="auth-subtitle">Enter your email and we will send you a link to choose a new one.</p>
@@ -28,7 +27,6 @@ import { Loader } from '../../../shared/ui/loader';
           @else if (serverError(form.controls.email); as message) { <mat-error>{{ message }}</mat-error> }
         </mat-form-field>
         <button mat-flat-button class="auth-submit" type="submit" [disabled]="busy()">Send reset link</button>
-        @if (busy()) { <hs-loader label="Sending" /> }
       </form>
     }
 

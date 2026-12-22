@@ -105,7 +105,7 @@
               } @else {
                 <p class="ingredient__meta">No supplier yet.</p>
               }
-              <hs-link-picker #picker label="Add supplier" [editable]="true" (edit)="editSupplier($event, picker)" [testId]="'add-supplier-' + ingredient.id" [search]="searchSuppliers"
+              <hs-link-picker #picker label="Add supplier" othersLabel="Other suppliers" [editable]="true" (edit)="editSupplier($event, picker)" [testId]="'add-supplier-' + ingredient.id" [search]="searchSuppliers"
                               [excludeIds]="supplierIds(ingredient)" [busy]="busy()" (picked)="linkSupplier(ingredient, $event)" />
             </li>
           }

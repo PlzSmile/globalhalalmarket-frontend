@@ -3,6 +3,7 @@ import { provideHttpClient, withFetch, withInterceptors, withXsrfConfiguration }
 import { NavigationEnd, PreloadAllModules, provideRouter, Router, withComponentInputBinding, withPreloading } from '@angular/router';
 import { filter } from 'rxjs';
 import { registerIcons } from './core/icons/icons';
+import { ButtonWait, buttonWaitInterceptor } from './core/http/button-wait';
 import { apiInterceptor } from './core/http/api.interceptor';
 import { AuthService } from './core/auth/auth.service';
 import { routes } from './app.routes';
@@ -31,7 +32,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding(), withPreloading(PreloadAllModules)),
     provideAppInitializer(scrollToTopOnNewPage),
     // Laravel Sanctum SPA auth: send the XSRF-TOKEN cookie back as X-XSRF-TOKEN.
-    provideHttpClient(withFetch(), withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }), withInterceptors([apiInterceptor])),
+    provideHttpClient(withFetch(), withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }), withInterceptors([buttonWaitInterceptor, apiInterceptor])),
+    provideAppInitializer(() => inject(ButtonWait).start()), // dots on the pressed button while the server works
     provideAppInitializer(registerIcons),
     // Know who is logged in before the first route renders (a failure just means "logged out").
     provideAppInitializer(() => inject(AuthService).ensureLoaded().then(() => undefined, () => undefined)),

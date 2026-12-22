@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -25,7 +26,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
 
 @Component({
   selector: 'hs-products-list',
-  imports: [Skeleton, SearchField, 
+  imports: [DatePipe, Skeleton, SearchField,
     ReactiveFormsModule, RouterLink, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatPaginatorModule, MatTableModule, EmptyState,
   ],
@@ -60,6 +61,10 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
       <mat-card appearance="outlined" class="hs-card table-card">
         <table mat-table [dataSource]="s.page.data" class="hs-responsive-table">
           <caption class="visually-hidden">Your products</caption>
+          <ng-container matColumnDef="added">
+            <th mat-header-cell *matHeaderCellDef scope="col" class="added">Date added</th>
+            <td mat-cell *matCellDef="let p" data-label="Date added" class="added">{{ p.added_on | date: 'd MMM y' }}</td>
+          </ng-container>
           <ng-container matColumnDef="name">
             <th mat-header-cell *matHeaderCellDef scope="col">Product</th>
             <td mat-cell *matCellDef="let p" class="hs-cell--primary">
@@ -91,6 +96,8 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
     .btn { min-height: var(--touch-target); }
     .table-card { overflow: hidden; }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
+    .added { width: 9rem; white-space: nowrap; color: var(--color-text-muted); }
+    @media (max-width: 767px) { .added { width: auto; } .hs-cell--primary { order: -1; } } /* on a phone card the name comes first */
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -102,7 +109,7 @@ export class ProductsList implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
 
-  protected readonly columns = ['name', 'ingredients'];
+  protected readonly columns = ['added', 'name', 'ingredients'];
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly query = signal({ search: '', page: 1 });
   protected readonly state = signal<State>({ kind: 'loading' });

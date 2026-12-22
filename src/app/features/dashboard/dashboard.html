@@ -77,7 +77,7 @@
       @for (sec of shownSections(); track sec.id; let first = $first; let last = $last) {
         <div class="board__item" [class.board__item--full]="sec.size === 'full'" cdkDrag [cdkDragDisabled]="!editing()" [attr.data-test]="'section-' + sec.id">
           @if (editing()) {
-            <div class="tools">
+            <div class="tools" data-no-dots>
               <button type="button" class="tools__grip" cdkDragHandle [attr.aria-label]="'Drag ' + sectionTitle[sec.id]"><mat-icon svgIcon="grip" /></button>
               <span class="tools__title">{{ sectionTitle[sec.id] }}</span>
               <button mat-icon-button type="button" (click)="move(sec.id, -1)" [disabled]="first" [attr.aria-label]="'Move ' + sectionTitle[sec.id] + ' up'" [attr.data-test]="'up-' + sec.id"><mat-icon svgIcon="arrow-up" /></button>

@@ -26,7 +26,7 @@ const EMPTY: NotificationPage = { data: [], meta: { current_page: 1, last_page: 
         <span class="bell__alert-short" aria-hidden="true">{{ redProducts() }} red</span>
       </a>
     }
-    <button mat-icon-button type="button" class="bell__button" [matMenuTriggerFor]="menu" (menuOpened)="load()" matTooltip="Notifications"
+    <button mat-icon-button type="button" class="bell__button" data-no-dots [matMenuTriggerFor]="menu" (menuOpened)="load()" matTooltip="Notifications"
             [attr.aria-label]="unread() > 0 ? 'Notifications, ' + unread() + ' unread' : 'Notifications'">
       <mat-icon svgIcon="bell" />
       @if (unread() > 0) { <span class="bell__badge" aria-hidden="true">{{ unread() > 9 ? '9+' : unread() }}</span> }

@@ -14,10 +14,9 @@ import { PASSWORD_MIN, matchesField } from '../../../shared/forms/validators';
 import { PasswordChecklist } from '../../../shared/forms/password-checklist';
 import { SecurityBadge } from '../../../shared/ui/security-badge';
 
-import { Loader } from '../../../shared/ui/loader';
 @Component({
   selector: 'hs-register',
-  imports: [Loader, PasswordChecklist, SecurityBadge, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule],
+  imports: [PasswordChecklist, SecurityBadge, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule],
   templateUrl: './register.html',
   styles: `.auth-security { display: block; margin-top: var(--space-6); }`,
   changeDetection: ChangeDetectionStrategy.OnPush,

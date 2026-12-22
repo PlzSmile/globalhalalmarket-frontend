@@ -46,7 +46,7 @@ export function subActive(query: Readonly<Record<string, string>>, url: string):
     :host { display: grid; gap: 2px; margin: 0 0 var(--space-2) calc(var(--space-3) + 11px); padding-left: var(--space-3); border-left: 1px solid var(--color-border); }
     .sub {
       position: relative; display: flex; align-items: center; gap: var(--space-2); height: var(--touch-target); padding: 0 var(--space-3);
-      border-radius: var(--radius-md); color: var(--color-text-muted); font-size: var(--text-sm); text-decoration: none; white-space: nowrap;
+      color: var(--color-text-muted); font-size: var(--text-sm); text-decoration: none; white-space: nowrap;
       transition: background-color var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard);
     }
     .sub:hover { background: var(--color-app-hover); color: var(--color-text); }

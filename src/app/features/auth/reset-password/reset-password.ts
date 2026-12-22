@@ -11,10 +11,9 @@ import { applyServerErrorsOr, clearServerErrors, serverError } from '../../../sh
 import { PASSWORD_MIN, matchesField } from '../../../shared/forms/validators';
 import { PasswordChecklist } from '../../../shared/forms/password-checklist';
 
-import { Loader } from '../../../shared/ui/loader';
 @Component({
   selector: 'hs-reset-password',
-  imports: [PasswordChecklist, Loader, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [PasswordChecklist, ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
     <h1 class="auth-title">Choose a new password</h1>
     <p class="auth-subtitle">For {{ email || 'your account' }}.</p>
@@ -39,7 +38,6 @@ import { Loader } from '../../../shared/ui/loader';
       </mat-form-field>
       <hs-password-checklist [password]="passwordValue()" [confirmation]="confirmationValue()" />
       <button mat-flat-button class="auth-submit" type="submit" [disabled]="busy()">Change password</button>
-      @if (busy()) { <hs-loader label="Saving" /> }
     </form>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -12,7 +12,7 @@ export interface NamedRef { readonly id: number; readonly name: string; }
 export interface PickerOption extends NamedRef { readonly details?: readonly string[]; }
 export type LinkTarget = { readonly id: number } | { readonly name: string };
 
-export interface ProductListItem { readonly id: number; readonly name: string; readonly sku: string | null; readonly ingredients_count: number; /** First few names, for the list tags. */ readonly ingredient_names?: readonly string[]; }
+export interface ProductListItem { readonly id: number; readonly name: string; readonly sku: string | null; readonly ingredients_count: number; /** The day it was added (YYYY-MM-DD). */ readonly added_on?: string | null; /** First few names, for the list tags. */ readonly ingredient_names?: readonly string[]; }
 /** Latest-expiring approved certificate of an ingredient (information only until Phase 6). */
 export interface IngredientCertificate { readonly id: number; readonly status: 'approved' | 'pending' | 'rejected'; readonly expires_on: string; }
 export interface ProductIngredient {

@@ -36,7 +36,6 @@
       </mat-form-field>
       <hs-password-checklist [password]="passwordValue()" [confirmation]="confirmationValue()" />
       <button mat-flat-button class="auth-submit" type="submit" [disabled]="busy()">Join {{ s.preview.company_name }}</button>
-      @if (busy()) { <hs-loader label="Creating your account" /> }
     </form>
   }
 }

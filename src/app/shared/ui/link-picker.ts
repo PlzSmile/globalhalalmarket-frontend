@@ -6,7 +6,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { Observable, Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { Observable, Subject, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of, switchMap } from 'rxjs';
+import { NgTemplateOutlet } from '@angular/common';
 import { LinkTarget, NamedRef, PickerOption } from '../../core/models/catalogue';
 import { collapseSpaces, nameKey } from '../forms/normalise';
 
@@ -15,14 +16,27 @@ type Choice = NamedRef | { readonly create: string };
 /** Search-and-pick autocomplete: pick an existing record or create one by name. Built once, used for all links. */
 @Component({
   selector: 'hs-link-picker',
-  imports: [ReactiveFormsModule, MatAutocompleteModule, MatFormFieldModule, MatInputModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, MatAutocompleteModule, MatFormFieldModule, MatInputModule, MatIconModule, MatProgressSpinnerModule],
   template: `
     <mat-form-field appearance="outline" class="picker" subscriptSizing="dynamic">
       <mat-label>{{ label() }}</mat-label>
       <input #box matInput [formControl]="text" [matAutocomplete]="auto" (focus)="onFocus()" [attr.data-test]="testId()" autocomplete="off" />
       <mat-autocomplete #auto="matAutocomplete" [class]="editable() ? 'picker-panel' : ''" [autoActiveFirstOption]="true" [displayWith]="display" (optionSelected)="select($event.option.value)">
         @for (option of options(); track option.id) {
-          <mat-option [value]="option">
+          <mat-option [value]="option"><ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: option }" /></mat-option>
+        }
+        @if (createName(); as name) {
+          <mat-option [value]="{ create: name }">Create "{{ name }}"</mat-option>
+        }
+        @if (others().length) {
+          <mat-optgroup [label]="othersLabel()" data-test="picker-others">
+            @for (option of others(); track option.id) {
+              <mat-option [value]="option"><ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: option }" /></mat-option>
+            }
+          </mat-optgroup>
+        }
+      </mat-autocomplete>
+      <ng-template #row let-option>
             @if (editable() || option.details?.length) {
               <span class="picker-option">
                 <span class="picker-option__text">
@@ -34,18 +48,13 @@ type Choice = NamedRef | { readonly create: string };
                   @if (editingId() === option.id) {
                     <span class="picker-option__wait" role="status"><mat-spinner diameter="20" [attr.aria-label]="'Opening ' + option.name" /></span>
                   } @else {
-                  <button type="button" class="picker-option__edit" tabindex="-1" [title]="'Edit ' + option.name" [attr.aria-label]="'Edit ' + option.name"
+                  <button type="button" class="picker-option__edit" data-no-dots tabindex="-1" [title]="'Edit ' + option.name" [attr.aria-label]="'Edit ' + option.name"
                           (click)="requestEdit($event, option)" [attr.data-test]="'edit-option-' + option.id"><mat-icon svgIcon="edit" /></button>
                   }
                 }
               </span>
             } @else { {{ option.name }} }
-          </mat-option>
-        }
-        @if (createName(); as name) {
-          <mat-option [value]="{ create: name }">Create "{{ name }}"</mat-option>
-        }
-      </mat-autocomplete>
+      </ng-template>
     </mat-form-field>
   `,
   styles: `.picker { width: 100%; }`,
@@ -57,6 +66,8 @@ export class LinkPicker {
   readonly excludeIds = input<readonly number[]>([]);
   readonly busy = input(false);
   readonly testId = input('link-picker');
+  /** 22 Dec 2026 (Bilal): with a label, records that do not match the typed text stay listed under it, below the matches. */
+  readonly othersLabel = input('');
   readonly picked = output<LinkTarget>();
   /** 22 Dec 2026: an Edit button on every option. The parent loads the record, calls editReady(), then reopen() after the dialog. */
   readonly editable = input(false);
@@ -69,11 +80,17 @@ export class LinkPicker {
   protected readonly text = new FormControl<string>('', { nonNullable: true });
   private readonly typed = signal('');
   private readonly results = signal<readonly PickerOption[]>([]);
+  private readonly everything = signal<readonly PickerOption[]>([]);
   private readonly queries = new Subject<{ value: string; force: boolean }>();
 
   protected readonly options = computed(() => {
     const exclude = new Set(this.excludeIds());
     return this.results().filter((r) => !exclude.has(r.id));
+  });
+
+  protected readonly others = computed(() => {
+    const shown = new Set([...this.excludeIds(), ...this.results().map((r) => r.id)]);
+    return this.everything().filter((r) => !shown.has(r.id));
   });
 
   protected readonly createName = computed(() => {
@@ -99,11 +116,21 @@ export class LinkPicker {
       map((query) => ({ value: collapseSpaces(query.value), force: query.force })),
       // Same text again is skipped while typing, but a focus always asks again (a record may have been created).
       distinctUntilChanged((a, b) => !b.force && a.value === b.value),
-      switchMap((query) => this.search()(query.value).pipe(catchError(() => of([] as readonly PickerOption[])))),
+      switchMap((query) => forkJoin({
+        results: this.fetch(query.value),
+        everything: this.othersLabel() && query.value ? this.fetch('') : of([] as readonly PickerOption[]),
+      })),
       takeUntilDestroyed(),
-    ).subscribe((results) => this.results.set(results));
+    ).subscribe(({ results, everything }) => {
+      this.results.set(results);
+      this.everything.set(everything);
+    });
 
     effect(() => (this.busy() ? this.text.disable({ emitEvent: false }) : this.text.enable({ emitEvent: false })));
+  }
+
+  private fetch(text: string): Observable<readonly PickerOption[]> {
+    return this.search()(text).pipe(catchError(() => of([] as readonly PickerOption[])));
   }
 
   protected onFocus(): void {
@@ -130,7 +157,9 @@ export class LinkPicker {
   /** Shows the list again after an edit: the changed option at once, then fresh data from the server. */
   reopen(changed?: PickerOption): void {
     if (changed) {
-      this.results.update((list) => list.map((option) => (option.id === changed.id ? changed : option)));
+      for (const list of [this.results, this.everything]) {
+        list.update((all) => all.map((option) => (option.id === changed.id ? changed : option)));
+      }
     }
     this.queries.next({ value: this.text.value, force: true });
     this.box().nativeElement.focus();
