@@ -5,12 +5,12 @@ import { CertificatesApi } from '../../core/api/certificates-api';
 import { CertificateCounts } from '../../core/models/certificates';
 import { LiveChanges } from '../../core/live/live-changes';
 
-interface SubLink { readonly label: string; readonly query: Readonly<Record<string, string>>; readonly count: keyof CertificateCounts; readonly alert: boolean; }
+interface SubLink { readonly label: string; readonly query: Readonly<Record<string, string>>; readonly count: keyof CertificateCounts; readonly tone: 'warning' | 'danger' | 'neutral'; }
 
 const LINKS: readonly SubLink[] = [
-  { label: 'Waiting for review', query: { status: 'pending' }, count: 'pending', alert: true },
-  { label: 'Expiring soon', query: { expiring: '1' }, count: 'expiring', alert: true },
-  { label: 'Archived', query: { archived: '1' }, count: 'archived', alert: false },
+  { label: 'Waiting for review', query: { status: 'pending' }, count: 'pending', tone: 'warning' },
+  { label: 'Expiring soon', query: { expiring: '1' }, count: 'expiring', tone: 'danger' },
+  { label: 'Archived', query: { archived: '1' }, count: 'archived', tone: 'neutral' },
 ];
 
 /** Is `url` the certificates list with this link's filter? */
@@ -36,7 +36,7 @@ export function subActive(query: Readonly<Record<string, string>>, url: string):
         <span class="sub__label">{{ link.label }}</span>
         @if (counts(); as c) {
           @if (c[link.count] > 0) {
-            <span class="sub__count" [class.sub__count--alert]="link.alert" [attr.data-test]="'cert-count-' + link.count">{{ c[link.count] }}</span>
+            <span [class]="'sub__count sub__count--' + link.tone" [attr.data-test]="'cert-count-' + link.count">{{ c[link.count] }}</span>
           }
         }
       </a>
@@ -54,11 +54,14 @@ export function subActive(query: Readonly<Record<string, string>>, url: string):
     .sub--on, .sub--on:hover { color: var(--color-primary); font-weight: var(--weight-semibold); background: color-mix(in srgb, var(--color-primary) 10%, transparent); }
     .sub--on::before { content: ''; position: absolute; left: calc(-1 * var(--space-3) - 1px); top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--color-primary); }
     .sub__label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+    /* 22 Dec 2026 (Bilal): perfect circles; Waiting for review in the same amber as the Pending review tag. */
     .sub__count {
-      display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 var(--space-1); border-radius: var(--radius-pill);
-      background: color-mix(in srgb, var(--color-text) 12%, transparent); color: var(--color-text); font-size: var(--text-xs); font-weight: var(--weight-semibold);
+      box-sizing: border-box; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: var(--radius-pill);
+      border: 1px solid transparent; font-size: var(--text-xs); font-weight: var(--weight-semibold); line-height: 1;
     }
-    .sub__count--alert { background: var(--color-danger-fg); color: var(--color-text-inverse); }
+    .sub__count--warning { background: var(--color-warning-bg); color: var(--color-warning-fg); border-color: var(--color-warning-border); }
+    .sub__count--danger { background: var(--color-danger-fg); color: var(--color-text-inverse); }
+    .sub__count--neutral { background: color-mix(in srgb, var(--color-text) 12%, transparent); color: var(--color-text); }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

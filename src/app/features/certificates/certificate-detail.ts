@@ -48,12 +48,15 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
       @let c = s.certificate;
       <header class="page-top">
         <div>
-          <h1 class="page-top__title">{{ name(c) }}</h1>
+          <!-- 22 Dec 2026 (Bilal): the status tag on the title's row, on the right -->
+          <div class="title-row">
+            <h1 class="page-top__title">{{ name(c) }}</h1>
+            <hs-certificate-status-badge [status]="c.status" data-test="status-tag" />
+          </div>
           @if (c.type && c.type !== 'halal') {
             <!-- week 8: other certificate types are tracked for expiry only -->
             <p class="notice notice--info" data-test="other-type-note">{{ c.type_label }} certificate: tracked for expiry and reminders. It does not affect the halal status.</p>
           } @else if (!c.body) { <p class="notice notice--info">Not in our list of bodies — counts as not recognised by any authority.</p> }
-          <hs-certificate-status-badge [status]="c.status" />
           @switch (c.file.scan) {
             @case ('pending') {
               <div class="notice notice--info scan" role="status" data-test="scan-pending">
@@ -129,7 +132,9 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     :host { display: grid; gap: var(--space-4); }
     .back { display: inline-flex; align-items: center; min-height: var(--touch-target); }
     .page-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
-    .page-top__title { font-size: var(--text-2xl); letter-spacing: -0.02em; margin-bottom: var(--space-2); }
+    .page-top > div { flex: 1 1 100%; min-width: 0; }
+    .title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
+    .page-top__title { font-size: var(--text-2xl); letter-spacing: -0.02em; margin: 0; min-width: 0; }
     .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
     .btn { min-height: var(--touch-target); }
     .card-title { font-size: var(--text-xl); }
@@ -138,9 +143,10 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     .facts dd { margin: 0 0 var(--space-3); }
     .facts a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
     @media (min-width: 768px) { .facts { grid-template-columns: 12rem minmax(0, 1fr); } .facts dd { margin: 0; } }
-    .note { margin-inline-start: var(--space-2); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
-    .note--danger { color: var(--color-danger-fg); }
-    .note--warning { color: var(--color-warning-fg); }
+    /* 22 Dec 2026 (Bilal): Expired / Expires soon as a tag: dark text on a light background */
+    .note { display: inline-flex; align-items: center; margin-inline-start: var(--space-2); padding: 2px var(--space-2); border: 1px solid; border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: var(--weight-semibold); line-height: 1.4; }
+    .note--danger { color: var(--color-danger-fg); background: var(--color-danger-bg); border-color: var(--color-danger-border); }
+    .note--warning { color: var(--color-warning-fg); background: var(--color-warning-bg); border-color: var(--color-warning-border); }
     .scan { display: grid; gap: var(--space-2); }
     .scan p { margin: 0; }
     .scan__hint { font-size: var(--text-sm); color: var(--color-text-muted); }
