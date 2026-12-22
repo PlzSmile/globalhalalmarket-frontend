@@ -1,4 +1,6 @@
 import { ActionsApi } from '../../core/api/actions-api';
+import { DashboardLayoutApi } from '../../core/api/dashboard-layout-api';
+import { SectionPlace } from './layout';
 import { ActionSummary } from '../../core/models/actions';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -66,6 +68,7 @@ function setup(get: ReturnType<typeof vi.fn>, afterClosed: unknown = undefined, 
       provideRouter([]),
       { provide: DashboardApi, useValue: { get } },
       { provide: ActionsApi, useValue: { summary: vi.fn(() => of(actionSummary)) } },
+      { provide: DashboardLayoutApi, useValue: layoutApi },
       { provide: ComplianceApi, useValue: { products: vi.fn(() => of({ data: [], meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 } })) } },
       { provide: SuppliersApi, useValue: { search: vi.fn(() => of([])), get: vi.fn() } },
       { provide: AuthService, useValue: { canManageTeam: () => canManage } },
@@ -78,9 +81,78 @@ function setup(get: ReturnType<typeof vi.fn>, afterClosed: unknown = undefined, 
 }
 
 let actionSummary: ActionSummary = { open: 0, overdue: 0, mine: 0 };
+let savedLayout: SectionPlace[] | null = null;
+const layoutApi = {
+  get: vi.fn(() => of(savedLayout)),
+  save: vi.fn((l: SectionPlace[]) => of(l)),
+  reset: vi.fn(() => of(undefined)),
+};
+const sectionOrder = (el: HTMLElement) => [...el.querySelectorAll('.board__item')].map((x) => x.getAttribute('data-test'));
 
 describe('Dashboard', () => {
-  beforeEach(() => { actionSummary = { open: 0, overdue: 0, mine: 0 }; });
+  beforeEach(() => {
+    actionSummary = { open: 0, overdue: 0, mine: 0 };
+    savedLayout = null;
+    vi.clearAllMocks();
+  });
+
+  describe('editing the layout (22 Dec 2026)', () => {
+    it('shows the person\'s saved order and leaves hidden sections out', async () => {
+      savedLayout = [{ id: 'matrix', size: 'full', hidden: false }, { id: 'kpis', size: 'half', hidden: false }, { id: 'changes', size: 'half', hidden: true }];
+      const { fixture, el } = setup(vi.fn(() => of(WITH_RESULTS)));
+      await settle(fixture);
+      expect(sectionOrder(el).slice(0, 2)).toEqual(['section-matrix', 'section-kpis']);
+      expect(el.querySelector('[data-test="section-changes"]')).toBeNull();
+      expect(el.querySelector('[data-test="latest-changes"]')).toBeNull();
+    });
+
+    it('the pencil opens edit mode; arrows, width and remove save the new layout', async () => {
+      const { fixture, el } = setup(vi.fn(() => of(WITH_RESULTS)));
+      await settle(fixture);
+      expect(el.querySelector('[data-test="edit-bar"]')).toBeNull();
+      (el.querySelector('[data-test="edit-dashboard"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(el.querySelector('[data-test="edit-bar"]')).not.toBeNull();
+
+      (el.querySelector('[data-test="down-kpis"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(sectionOrder(el).slice(0, 2)).toEqual(['section-actions', 'section-kpis']);
+      expect(layoutApi.save).toHaveBeenLastCalledWith(expect.arrayContaining([{ id: 'kpis', size: 'full', hidden: false }]));
+
+      (el.querySelector('[data-test="width-matrix"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(el.querySelector('[data-test="section-matrix"]')?.classList).not.toContain('board__item--full');
+
+      (el.querySelector('[data-test="hide-expiring"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(el.querySelector('[data-test="section-expiring"]')).toBeNull();
+      const last = layoutApi.save.mock.calls.at(-1)![0] as SectionPlace[];
+      expect(last.find((x) => x.id === 'expiring')?.hidden).toBe(true);
+    });
+
+    it('Reset brings back the standard layout', async () => {
+      savedLayout = [{ id: 'matrix', size: 'half', hidden: false }];
+      const { fixture, el } = setup(vi.fn(() => of(WITH_RESULTS)));
+      await settle(fixture);
+      (el.querySelector('[data-test="edit-dashboard"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      (el.querySelector('[data-test="reset-layout"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(layoutApi.reset).toHaveBeenCalled();
+      expect(sectionOrder(el)[0]).toBe('section-kpis');
+    });
+
+    it('says so when the layout cannot be saved', async () => {
+      layoutApi.save.mockReturnValueOnce(throwError(() => new Error('offline')) as never);
+      const { fixture, el, snackBar } = setup(vi.fn(() => of(WITH_RESULTS)));
+      await settle(fixture);
+      (el.querySelector('[data-test="edit-dashboard"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      (el.querySelector('[data-test="down-kpis"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(snackBar.open).toHaveBeenCalledWith(expect.stringContaining("couldn't save your dashboard layout"), 'Close', expect.anything());
+    });
+  });
 
   it('shows the open actions tile with the overdue count', async () => {
     actionSummary = { open: 4, overdue: 1, mine: 2 };

@@ -3,7 +3,7 @@ import { HttpClient, HttpEventType, HttpParams } from '@angular/common/http';
 import { Observable, filter, map } from 'rxjs';
 import { ApiItem } from '../models/auth';
 import { Paginated } from '../models/catalogue';
-import { CertificateDetail, CertificateFields, CertificateFilters, CertificateListItem, CertificateReading, DownloadLink, UploadEvent } from '../models/certificates';
+import { CertificateCounts, CertificateDetail, CertificateFields, CertificateFilters, CertificateListItem, CertificateReading, DownloadLink, UploadEvent } from '../models/certificates';
 import { ScopeCheck, ScopeCheckResult } from '../models/compliance';
 import { AuthorityCode } from '../models/markets';
 
@@ -20,6 +20,11 @@ export class CertificatesApi {
     if (filters.expiring) { params = params.set('expiring', '1'); }
     if (filters.archived) { params = params.set('archived', '1'); }
     return this.http.get<Paginated<CertificateListItem>>('/api/v1/certificates', { params });
+  }
+
+  /** 22 Dec 2026: counts for the sidebar's Certificates sub-options (same rules as the list filters). */
+  summary(): Observable<CertificateCounts> {
+    return this.http.get<ApiItem<CertificateCounts>>('/api/v1/certificates/summary').pipe(map((r) => r.data));
   }
 
   get(id: number): Observable<CertificateDetail> {

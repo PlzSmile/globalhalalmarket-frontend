@@ -63,12 +63,11 @@
 }
 
 /* ---- Two-card rows ---- */
-.grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-@media (min-width: 1024px) {
-  .grid--charts { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  .grid--detail { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-}
-.grid > .hs-card { height: 100%; }
+/* 22 Dec 2026 (Bilal): the sections in the person's own order; half-width ones pair up on wide screens. */
+.board { display: grid; gap: var(--space-5) var(--space-4); grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+@media (min-width: 1024px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .board__item--full { grid-column: 1 / -1; } }
+.board__item { display: flex; flex-direction: column; min-width: 0; }
+.board__item > .hs-card, .board__item > .kpis { flex: 1 1 auto; margin: 0; }
 .card-link { margin-top: var(--space-4); min-height: var(--touch-target); }
 
 /* Certificates by state: label, bar, count */

@@ -5,6 +5,11 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
+import { DashboardLayoutApi } from '../../core/api/dashboard-layout-api';
+import { DEFAULT_LAYOUT, SECTION_TITLES, SectionId, SectionPlace, isDefault, mergeLayout, moveSection, reorderShown, updateSection } from './layout';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DashboardApi } from '../../core/api/dashboard-api';
 import { AuthService } from '../../core/auth/auth.service';
@@ -28,10 +33,10 @@ import { ActionSummary } from '../../core/models/actions';
 @Component({
   selector: 'hs-dashboard',
   imports: [Skeleton, Sparkline, AreaChart,
-    MatButtonModule, MatCardModule, MatIconModule, RouterLink, MarketsMenu, EmptyState, OnboardingCard, ComplianceMatrix,
+    MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, MatTooltipModule, CdkDropList, CdkDrag, CdkDragHandle, RouterLink, MarketsMenu, EmptyState, OnboardingCard, ComplianceMatrix,
   ],
   templateUrl: './dashboard.html',
-  styleUrl: './dashboard.scss',
+  styleUrls: ['./dashboard.scss', './dashboard-edit.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Dashboard implements OnInit {
@@ -61,9 +66,58 @@ export class Dashboard implements OnInit {
     return s.kind === 'ready' && s.data.onboarding.steps.every((step) => step.status === 'done');
   });
 
+  // 22 Dec 2026 (Bilal): the person's own arrangement of the sections (saved on the server, per person).
+  private readonly layoutApi = inject(DashboardLayoutApi);
+  protected readonly sectionTitle = SECTION_TITLES;
+  protected readonly layout = signal<SectionPlace[]>(DEFAULT_LAYOUT.map((x) => ({ ...x })));
+  protected readonly editing = signal(false);
+  /** Shown sections; outside edit mode the Actions tile is left out while there is nothing to act on. */
+  protected readonly shownSections = computed(() => {
+    const noActions = !this.editing() && !((this.actions()?.open ?? 0) > 0);
+    return this.layout().filter((x) => !x.hidden && !(noActions && x.id === 'actions'));
+  });
+  protected readonly hiddenSections = computed(() => this.layout().filter((x) => x.hidden));
+  protected readonly layoutIsDefault = computed(() => isDefault(this.layout()));
+
   ngOnInit(): void {
     void this.load();
     void this.loadActions();
+    void this.loadLayout();
+  }
+
+  private async loadLayout(): Promise<void> {
+    try {
+      this.layout.set(mergeLayout(await firstValueFrom(this.layoutApi.get())));
+    } catch {
+      // the standard layout works without it
+    }
+  }
+
+  protected toggleEditing(): void { this.editing.update((on) => !on); }
+  protected move(id: SectionId, dir: -1 | 1): void { this.change(moveSection(this.layout(), id, dir)); }
+  protected toggleSize(id: SectionId): void {
+    const now = this.layout().find((x) => x.id === id)?.size;
+    this.change(updateSection(this.layout(), id, { size: now === 'full' ? 'half' : 'full' }));
+  }
+  protected hideSection(id: SectionId): void { this.change(updateSection(this.layout(), id, { hidden: true })); }
+  protected showSection(id: SectionId): void { this.change(updateSection(this.layout(), id, { hidden: false })); }
+  protected dropped(e: CdkDragDrop<unknown>): void {
+    if (e.previousIndex === e.currentIndex) return;
+    this.change(reorderShown(this.layout(), this.shownSections().map((x) => x.id), e.previousIndex, e.currentIndex));
+  }
+
+  protected async resetLayout(): Promise<void> {
+    this.layout.set(DEFAULT_LAYOUT.map((x) => ({ ...x })));
+    try { await firstValueFrom(this.layoutApi.reset()); } catch { this.notSaved(); }
+  }
+
+  private change(next: SectionPlace[]): void {
+    this.layout.set(next);
+    firstValueFrom(this.layoutApi.save(next)).catch(() => this.notSaved());
+  }
+
+  private notSaved(): void {
+    this.snackBar.open("We couldn't save your dashboard layout. Please try again.", 'Close', { duration: 6000 });
   }
 
   async loadActions(): Promise<void> {

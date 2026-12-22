@@ -4,7 +4,7 @@ import { CompanySwitcher } from './company-switcher';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
-  ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet,
+  ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterLink, RouterOutlet,
 } from '@angular/router';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -17,12 +17,19 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { filter, firstValueFrom, map } from 'rxjs';
 import { ThemeService } from '../../core/theme/theme.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { IconName } from '../../core/icons/icons';
 import { Logo } from '../../shared/ui/logo';
 import { AccessBanner } from '../../shared/ui/access-banner';
 import { LiveChanges } from '../../core/live/live-changes';
 import { HowToUseTab } from '../../shared/ui/how-to-use';
-import { SideNav } from './side-nav';
+import { CertSubnav } from './cert-subnav';
 import { ActionsApi } from '../../core/api/actions-api';
+
+interface NavItem {
+  readonly label: string;
+  readonly path: string;
+  readonly icon: IconName;
+}
 
 /** 14 Nov 2026 (Bilal): from 1200px the full sidebar pushes the page and can be made slim (icons with tooltips);
     tablets (768–1199px) show the slim rail, and opening it lays the full sidebar over the page.
@@ -48,7 +55,7 @@ function readSlim(): boolean {
   selector: 'hs-shell',
   imports: [
     RouterOutlet, RouterLink,
-    MatSidenavModule, MatToolbarModule, MatListModule, MatIconModule, MatButtonModule, MatMenuModule, MatTooltipModule, Logo, NotificationsBell, AccessBanner, CompanySwitcher, HowToUseTab, SideNav,
+    MatSidenavModule, MatToolbarModule, MatListModule, MatIconModule, MatButtonModule, MatMenuModule, MatTooltipModule, Logo, NotificationsBell, AccessBanner, CompanySwitcher, HowToUseTab, CertSubnav,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
@@ -80,6 +87,34 @@ export class Shell {
     return this.isWide() ? this.slimChosen() : !this.overlayOpen();
   });
   protected readonly initials = computed(() => initials(this.auth.user()?.name));
+
+  protected readonly nav: readonly NavItem[] = [
+    { label: 'Dashboard', path: 'dashboard', icon: 'dashboard' },
+    { label: 'Products', path: 'products', icon: 'box' },
+    { label: 'Suppliers', path: 'suppliers', icon: 'truck' },
+    { label: 'Certificates', path: 'certificates', icon: 'file' },
+    { label: 'Actions', path: 'actions', icon: 'check' }, // 21 Dec 2026: Actions list
+    { label: 'Settings', path: 'settings', icon: 'settings' },
+  ];
+
+  /** The page being opened (from the moment of the click), so the green pill slides there straight away. */
+  protected readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationStart || e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError),
+      map((e) => (e instanceof NavigationStart ? e.url : this.router.url)),
+    ),
+    { initialValue: this.router.url },
+  );
+  protected readonly activeIndex = computed(() => {
+    const path = this.url().split(/[?#]/)[0];
+    return this.nav.findIndex((item) => path === `/${item.path}` || path.startsWith(`/${item.path}/`));
+  });
+  /** The pill's place: 50px per item, plus the Certificates sub-options for the items below them (full sidebar only). */
+  protected readonly pillMove = computed(() => {
+    const i = this.activeIndex();
+    const below = !this.slim() && i > this.nav.findIndex((item) => item.path === 'certificates');
+    return `translateY(calc(${i * 50}px${below ? ' + var(--cert-sub-h)' : ''}))`;
+  });
 
   constructor() {
     // 5 Nov 2026: open screens refresh when the company's data changes (checked every 20 s while visible).

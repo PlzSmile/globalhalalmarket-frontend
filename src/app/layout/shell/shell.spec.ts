@@ -6,6 +6,7 @@ import { Shell, initials } from './shell';
 import { AuthService } from '../../core/auth/auth.service';
 import { of } from 'rxjs';
 import { ActionsApi } from '../../core/api/actions-api';
+import { CertificatesApi } from '../../core/api/certificates-api';
 
 describe('Shell', () => {
   const auth = {
@@ -15,7 +16,8 @@ describe('Shell', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: auth },
-      { provide: ActionsApi, useValue: { summary: () => of({ open: 4, overdue: 1, mine: 3 }) } }] });
+      { provide: ActionsApi, useValue: { summary: () => of({ open: 4, overdue: 1, mine: 3 }) } },
+      { provide: CertificatesApi, useValue: { summary: () => of({ pending: 2, expiring: 1, archived: 0 }) } }] });
   });
 
   it('shows the Actions item with the number of open actions that are mine', async () => {
@@ -78,13 +80,23 @@ describe('Shell', () => {
     expect(container.classList).toContain('is-slim');
   });
 
-  it('marks the page being opened in the sidebar', async () => {
+  it('slides the green pill to the page being opened', async () => {
     const fixture = TestBed.createComponent(Shell);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('hs-side-nav a[aria-current="page"]')).toBeNull(); // no tracker page open yet
+    expect(fixture.nativeElement.querySelector('.shell__pill')).toBeNull(); // no tracker page open yet
     TestBed.inject(Router).resetConfig([{ path: 'suppliers', children: [] }]);
     await TestBed.inject(Router).navigateByUrl('/suppliers');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('hs-side-nav a[aria-current="page"]').textContent).toContain('Suppliers');
+    expect(fixture.nativeElement.querySelector('.shell__pill').style.transform).toBe('translateY(calc(100px))');
+    const current = fixture.nativeElement.querySelector('.shell__nav a[aria-current="page"]');
+    expect(current.textContent).toContain('Suppliers'); // the white label follows the same page as the pill
+  });
+
+  it('opens the public checker in a new tab (22 Dec 2026)', () => {
+    const fixture = TestBed.createComponent(Shell);
+    fixture.detectChanges();
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('[data-test="public-checker-link"]');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
   });
 });

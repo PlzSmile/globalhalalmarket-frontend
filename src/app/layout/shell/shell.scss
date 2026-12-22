@@ -7,6 +7,7 @@
   --rail-full: 232px;
   --rail-slim: 64px;
   --rail-w: var(--rail-full);
+  --cert-sub-h: calc(3 * var(--touch-target) + 4px + var(--space-2)); /* cert-subnav.ts: 3 links, 2px gaps, margin */
   --item-h: 48px;           /* list item height; the pill moves by item + 2px gap = 50px (shell.html) */
   min-height: 100dvh;
   background: var(--color-app-bg); /* one plain light colour (Bilal, 3 Nov 2026) */
@@ -76,8 +77,14 @@
   span { color: var(--color-text-muted); font-size: var(--text-sm); }
 }
 
+.shell__section {
+  margin: var(--space-3) var(--space-5) var(--space-1); white-space: nowrap;
+  font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--color-text-subtle); transition: opacity 160ms linear;
+}
+.is-slim .shell__section { opacity: 0; }
 
-.shell__footer {
+.shell__nav, .shell__footer {
   position: relative;
   padding: var(--space-1) var(--space-3);
   transition: padding 260ms cubic-bezier(0.32, 0.72, 0, 1);
@@ -98,14 +105,34 @@
 }
 /* 14 Dec 2026: "How to use" is a button (it opens a dialog), styled like the links around it */
 .shell__footer button.mdc-list-item { width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
-.is-slim .shell__footer { padding-inline: var(--space-2); }
-.shell__footer .mdc-list-item {
+.is-slim .shell__nav, .is-slim .shell__footer { padding-inline: var(--space-2); }
+.shell__nav .mdc-list-item, .shell__footer .mdc-list-item {
   position: relative; z-index: 1; height: var(--item-h); border-radius: var(--radius-md); margin-bottom: 2px; overflow: hidden;
   transition: background-color var(--duration-base) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
 }
-.shell__footer ::ng-deep .mdc-list-item__primary-text { white-space: nowrap; transition: opacity 160ms linear; }
-.is-slim .shell__footer ::ng-deep .mdc-list-item__primary-text { opacity: 0; }
-.shell__footer .mdc-list-item:hover { background: var(--color-app-hover); }
+.shell__nav ::ng-deep .mdc-list-item__primary-text, .shell__footer ::ng-deep .mdc-list-item__primary-text { white-space: nowrap; transition: opacity 160ms linear; }
+.is-slim .shell__nav ::ng-deep .mdc-list-item__primary-text, .is-slim .shell__footer ::ng-deep .mdc-list-item__primary-text { opacity: 0; }
+.shell__nav .mdc-list-item:not(.mdc-list-item--activated):hover, .shell__footer .mdc-list-item:hover { background: var(--color-app-hover); }
+.shell__nav .mdc-list-item:not(.mdc-list-item--activated):hover { transform: translateX(2px); }
+/* Active page: white text and icon on the green pill that slides behind the items (Kinlo-style). */
+.shell__nav .mdc-list-item--activated {
+  --mat-list-list-item-leading-icon-color: var(--color-primary-contrast);
+  --mat-list-list-item-hover-leading-icon-color: var(--color-primary-contrast);
+  --mat-list-list-item-label-text-color: var(--color-primary-contrast);
+  --mat-list-list-item-hover-label-text-color: var(--color-primary-contrast);
+  --mat-list-list-item-focus-label-text-color: var(--color-primary-contrast);
+  background: transparent;
+}
+.shell__pill {
+  position: absolute; z-index: 0; top: var(--space-1); left: var(--space-3); right: var(--space-3); height: var(--item-h);
+  border-radius: var(--radius-md); background: var(--color-primary); box-shadow: 0 6px 14px -8px var(--color-primary);
+  transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1), left 260ms cubic-bezier(0.32, 0.72, 0, 1), right 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.is-slim .shell__pill { left: var(--space-2); right: var(--space-2); }
+/* 27 Nov 2026 (Bilal): in the full sidebar the active page fills the whole width, square, with a dark bar on its right edge. */
+.shell:not(.is-slim) .shell__nav { padding-inline: 0; }
+.shell:not(.is-slim) .shell__nav .mdc-list-item { border-radius: 0; padding-inline-start: var(--space-3); }
+.shell:not(.is-slim) .shell__pill { left: 0; right: 0; border-radius: 0; box-shadow: inset -4px 0 0 var(--brand-900); }
 .shell__footer { margin-top: auto; border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); padding-block: var(--space-2); }
 
 .shell__toolbar {
@@ -147,7 +174,7 @@
   .shell__content { padding-inline: var(--space-3); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .shell__sidenav, .shell__main, .shell__pill, .shell__footer { transition: none; }
+  .shell__sidenav, .shell__main, .shell__pill, .shell__nav, .shell__footer { transition: none; }
 }
 
 /* ---- Slim rail (15 Nov 2026, Bilal): a light column with a green edge; the logo (white circle) and the menu in one
@@ -163,7 +190,16 @@
 .is-slim:not(.is-small) .shell__brand { min-height: 0; padding: 0 0 var(--space-3); }
 .is-slim:not(.is-small) .shell__mark { width: 52px; height: 52px; border-radius: 50%; background: var(--color-logo-circle); border: 3px solid var(--color-rail-bg); }
 .is-slim:not(.is-small) .shell__mark img { width: 34px; height: 34px; }
+.is-slim:not(.is-small) .shell__section { display: none; }
+.is-slim:not(.is-small) .shell__nav { width: 52px; padding-inline: 4px;
+  --mat-list-list-item-leading-icon-start-space: 13px;
+  --mat-list-list-item-leading-icon-color: color-mix(in srgb, var(--color-rail-fg) 70%, transparent);
+  --mat-list-list-item-hover-leading-icon-color: var(--color-rail-fg); }
+.is-slim:not(.is-small) .shell__nav .mdc-list-item--activated { --mat-list-list-item-leading-icon-color: var(--color-rail-fg); --mat-list-list-item-hover-leading-icon-color: var(--color-rail-fg); }
+.is-slim:not(.is-small) .shell__nav .mdc-list-item:not(.mdc-list-item--activated):hover { background: color-mix(in srgb, var(--color-rail-fg) 12%, transparent); transform: none; }
+.is-slim:not(.is-small) .shell__pill { left: 4px; right: 4px; background: color-mix(in srgb, var(--color-rail-fg) 22%, transparent); box-shadow: none; }
 .is-slim:not(.is-small) .shell__footer { width: 60px; padding-inline: 6px; border-top: 0;
   --mat-list-list-item-leading-icon-start-space: 13px; --mat-list-list-item-leading-icon-size: 22px;
   --mat-list-list-item-leading-icon-color: var(--color-primary-hover); }
 .is-slim:not(.is-small) .shell__toggle { top: 76px; right: -14px; border-color: var(--color-app-bg); }
+.is-slim .hs-count-badge { display: none; }

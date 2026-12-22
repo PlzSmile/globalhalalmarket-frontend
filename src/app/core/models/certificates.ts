@@ -97,3 +97,6 @@ export interface CertificateReading {
   readonly issued_on: string | null;
   readonly expires_on: string | null;
 }
+
+/** GET /api/v1/certificates/summary: waiting for review, expiring within 60 days, archived. */
+export interface CertificateCounts { readonly pending: number; readonly expiring: number; readonly archived: number; }
