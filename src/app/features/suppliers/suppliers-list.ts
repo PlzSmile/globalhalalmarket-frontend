@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -10,10 +11,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { SuppliersApi } from '../../core/api/suppliers-api';
 import { Paginated, SupplierDetail, SupplierListItem } from '../../core/models/catalogue';
 import { AuthService } from '../../core/auth/auth.service';
+import { errorMessage } from '../../shared/forms/error-message';
 import { collapseSpaces } from '../../shared/forms/normalise';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from './supplier-dialog';
@@ -25,7 +28,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
 
 @Component({
   selector: 'hs-suppliers-list',
-  imports: [Skeleton, SearchField, 
+  imports: [DatePipe, Skeleton, SearchField,
     ReactiveFormsModule, RouterLink, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatPaginatorModule, MatTableModule, EmptyState,
   ],
@@ -60,6 +63,10 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
       <mat-card appearance="outlined" class="hs-card table-card">
         <table mat-table [dataSource]="s.page.data" class="hs-responsive-table">
           <caption class="visually-hidden">Your suppliers</caption>
+          <ng-container matColumnDef="added">
+            <th mat-header-cell *matHeaderCellDef scope="col" class="added">Date added</th>
+            <td mat-cell *matCellDef="let supplier" data-label="Date added" class="added">{{ supplier.added_on | date: 'd MMM y' }}</td>
+          </ng-container>
           <ng-container matColumnDef="name">
             <th mat-header-cell *matHeaderCellDef scope="col">Supplier</th>
             <td mat-cell *matCellDef="let supplier" class="hs-cell--primary">
@@ -81,6 +88,13 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
               </span>
             </td>
           </ng-container>
+          <ng-container matColumnDef="edit">
+            <th mat-header-cell *matHeaderCellDef scope="col" class="edit"><span class="visually-hidden">Edit</span></th>
+            <td mat-cell *matCellDef="let supplier" class="edit">
+              <button type="button" class="hs-edit-button" (click)="edit(supplier)" [title]="'Edit ' + supplier.name" [attr.aria-label]="'Edit ' + supplier.name"
+                      [attr.data-test]="'edit-supplier-' + supplier.id"><mat-icon svgIcon="edit" /></button>
+            </td>
+          </ng-container>
           <tr mat-header-row *matHeaderRowDef="columns"></tr>
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
         </table>
@@ -94,6 +108,14 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
     .btn { min-height: var(--touch-target); }
     .table-card { overflow: hidden; }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
+    .added { width: 9rem; white-space: nowrap; color: var(--color-text-muted); }
+    .edit { width: 72px; padding-inline: var(--space-2) var(--space-5); text-align: right; } /* clear of the How to use tab */
+    @media (max-width: 767px) { /* on a phone card: top right, beside the name */
+      .mat-mdc-row { position: relative; }
+      td.edit { position: absolute; top: var(--space-4); right: var(--space-2); width: auto; padding: 0; }
+      .added { width: auto; }
+      .hs-cell--primary { order: -1; padding-inline-end: var(--space-12); }
+    }
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -104,8 +126,10 @@ export class SuppliersList implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private opening = false;
 
-  protected readonly columns = ['name', 'country', 'ingredients'];
+  protected readonly columns = ['added', 'name', 'country', 'ingredients', 'edit'];
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly query = signal({ search: '', page: 1 });
   protected readonly state = signal<State>({ kind: 'loading' });
@@ -160,6 +184,26 @@ export class SuppliersList implements OnInit {
     const saved = await firstValueFrom(ref.afterClosed());
     if (saved) {
       await this.router.navigate(['/suppliers', saved.id]);
+    }
+  }
+
+  /** 22 Dec 2026 (Bilal): edit from the list. The pressed button shows the dots while the details load (ButtonWait). */
+  protected async edit(row: SupplierListItem): Promise<void> {
+    if (this.opening) {
+      return;
+    }
+    this.opening = true;
+    try {
+      const data: SupplierDialogData = { supplier: await firstValueFrom(this.api.get(row.id)) };
+      const ref = this.dialog.open<SupplierDialog, SupplierDialogData, SupplierDetail>(SupplierDialog, { data, ...SUPPLIER_DIALOG_SIZE });
+      if (await firstValueFrom(ref.afterClosed())) {
+        this.snackBar.open('Supplier saved.', 'Close', { duration: 4000 });
+        await this.load(true);
+      }
+    } catch (error) {
+      this.snackBar.open(errorMessage(error, 'The supplier could not be opened. Please try again.'), 'Close', { duration: 6000 });
+    } finally {
+      this.opening = false;
     }
   }
 

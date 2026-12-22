@@ -48,7 +48,7 @@ type Choice = NamedRef | { readonly create: string };
                   @if (editingId() === option.id) {
                     <span class="picker-option__wait" role="status"><mat-spinner diameter="20" [attr.aria-label]="'Opening ' + option.name" /></span>
                   } @else {
-                  <button type="button" class="picker-option__edit" data-no-dots tabindex="-1" [title]="'Edit ' + option.name" [attr.aria-label]="'Edit ' + option.name"
+                  <button type="button" class="hs-edit-button" data-no-dots tabindex="-1" [title]="'Edit ' + option.name" [attr.aria-label]="'Edit ' + option.name"
                           (click)="requestEdit($event, option)" [attr.data-test]="'edit-option-' + option.id"><mat-icon svgIcon="edit" /></button>
                   }
                 }

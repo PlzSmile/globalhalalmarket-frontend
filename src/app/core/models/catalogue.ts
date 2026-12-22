@@ -28,7 +28,7 @@ export interface IngredientSuppliers { readonly id: number; readonly name: strin
 export interface DeleteIngredientResult { readonly unlinked_products: number; readonly unlinked_suppliers: number; }
 
 export interface Country { readonly code: string; readonly name: string; }
-export interface SupplierListItem { readonly id: number; readonly name: string; readonly country: Country | null; readonly ingredients_count: number; readonly ingredient_names?: readonly string[]; }
+export interface SupplierListItem { readonly id: number; readonly name: string; readonly country: Country | null; readonly ingredients_count: number; /** The day it was added (YYYY-MM-DD). */ readonly added_on?: string | null; readonly ingredient_names?: readonly string[]; }
 /** 22 Dec 2026: what kind of company a supplier is (information only). Same values as App\Enums\SupplierType. */
 export type SupplierType = 'manufacturer' | 'trader' | 'distributor' | 'farm' | 'slaughterhouse' | 'other';
 export const SUPPLIER_TYPES: Readonly<Record<SupplierType, string>> = {

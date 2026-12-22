@@ -11,23 +11,25 @@ import { settle } from '../../../testing/settle';
 
 let canManage = true;
 
-const ACME: SupplierListItem = { id: 5, name: 'Acme Gelatin', country: { code: 'GB', name: 'United Kingdom' }, ingredients_count: 2 };
+const ACME: SupplierListItem = { id: 5, name: 'Acme Gelatin', country: { code: 'GB', name: 'United Kingdom' }, ingredients_count: 2, added_on: '2026-12-22' };
 const page = (items: readonly SupplierListItem[]): Paginated<SupplierListItem> =>
   ({ data: items, meta: { current_page: 1, last_page: 1, per_page: 25, total: items.length } });
 
 function setup(list: ReturnType<typeof vi.fn>, query: Record<string, string> = {}, dialogResult: unknown = undefined) {
+  const get = vi.fn((id: number) => of({ id, name: 'Acme Gelatin' }));
+  const dialog = { open: vi.fn(() => ({ afterClosed: () => of(dialogResult) })) };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: SuppliersApi, useValue: { list } },
+      { provide: SuppliersApi, useValue: { list, get } },
       { provide: AuthService, useValue: { canManageTeam: () => canManage } },
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
-      { provide: MatDialog, useValue: { open: vi.fn(() => ({ afterClosed: () => of(dialogResult) })) } },
+      { provide: MatDialog, useValue: dialog },
     ],
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const fixture = TestBed.createComponent(SuppliersList);
-  return { fixture, navigate, el: fixture.nativeElement as HTMLElement };
+  return { fixture, navigate, get, dialog, el: fixture.nativeElement as HTMLElement };
 }
 
 describe('SuppliersList', () => {
@@ -43,6 +45,7 @@ describe('SuppliersList', () => {
     expect((el.querySelector('[data-test="supplier-link"]') as HTMLAnchorElement).getAttribute('href')).toContain('/suppliers/5');
     expect(el.textContent).toContain('United Kingdom');
     expect(el.textContent).not.toContain('@');
+    expect(el.querySelector('tbody td')?.textContent).toBe('22 Dec 2026'); // the date comes first
   });
 
   it('shows the empty state and the error state', async () => {
@@ -77,6 +80,18 @@ describe('SuppliersList', () => {
     await settle(fixture);
     await fixture.componentInstance['add']();
     expect(navigate).toHaveBeenLastCalledWith(['/suppliers', 8]);
+  });
+
+  it('edits a supplier from its row, stays on the list and refreshes it', async () => {
+    const list = vi.fn(() => of(page([ACME])));
+    const { fixture, el, get, dialog, navigate } = setup(list, {}, { id: 5, name: 'Acme Foods' });
+    await settle(fixture);
+    (el.querySelector('[data-test="edit-supplier-5"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(get).toHaveBeenCalledWith(5);
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('shows "Import CSV" to owners and admins only', async () => {

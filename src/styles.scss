@@ -79,10 +79,10 @@ a { color: var(--color-link); }
 .picker-option__text { display: grid; gap: var(--space-half); min-width: 0; }
 .picker-option__name { font-weight: var(--weight-semibold); line-height: 1.3; }
 .picker-option__detail { font-size: var(--text-xs); line-height: 1.4; color: var(--color-text-muted); }
-.picker-option__edit { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--color-primary); cursor: pointer; }
+.hs-edit-button { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--color-primary); cursor: pointer; }
 /* A thin green square around the icon (Bilal); the 44px button around it stays easy to tap. */
-.picker-option__edit .mat-icon.mat-icon { box-sizing: border-box; width: 30px; height: 30px; margin: 0; padding: 5px; border: 1px solid var(--color-primary); color: inherit; }
-.picker-option__edit:hover .mat-icon.mat-icon { background: var(--color-primary-soft); }
+.hs-edit-button .mat-icon.mat-icon { box-sizing: border-box; width: 30px; height: 30px; margin: 0; padding: 5px; border: 1px solid var(--color-primary); color: inherit; }
+.hs-edit-button:hover .mat-icon.mat-icon { background: var(--color-primary-soft); }
 /* Suppliers that do not match the search stay below the matches. */
 .picker-panel .mat-mdc-optgroup .mat-mdc-option { padding-inline-start: var(--space-4); }
 .picker-panel .mat-mdc-optgroup-label { min-height: 36px; border-top: 1px solid var(--color-border); font-size: var(--text-xs); color: var(--color-text-muted); }

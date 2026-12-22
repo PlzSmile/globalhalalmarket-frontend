@@ -43,16 +43,19 @@ export function subActive(query: Readonly<Record<string, string>>, url: string):
     }
   `,
   styles: `
-    :host { display: grid; gap: 2px; margin: 0 0 var(--space-2) calc(var(--space-3) + 11px); padding-left: var(--space-3); border-left: 1px solid var(--color-border); }
+    /* The line runs straight down from the middle of the Certificates icon; the names start under its label (shell.scss:
+       12px item padding + 15px icon space + 18px icon + 12px gap). */
+    :host { display: grid; gap: 2px; margin: 0 0 var(--space-2) calc(var(--space-3) + 23px); border-left: 1px solid var(--color-border); }
     .sub {
-      position: relative; display: flex; align-items: center; gap: var(--space-2); height: var(--touch-target); padding: 0 var(--space-3);
+      position: relative; display: flex; align-items: center; gap: var(--space-2); height: var(--touch-target); padding: 0 var(--space-3) 0 calc(var(--space-5) + 1px);
       color: var(--color-text-muted); font-size: var(--text-sm); text-decoration: none; white-space: nowrap;
       transition: background-color var(--duration-base) var(--ease-standard), color var(--duration-base) var(--ease-standard);
     }
     .sub:hover { background: var(--color-app-hover); color: var(--color-text); }
     .sub:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
     .sub--on, .sub--on:hover { color: var(--color-primary); font-weight: var(--weight-semibold); background: color-mix(in srgb, var(--color-primary) 10%, transparent); }
-    .sub--on::before { content: ''; position: absolute; left: calc(-1 * var(--space-3) - 1px); top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--color-primary); }
+    /* 22 Dec 2026 (Bilal): the green line touches the selected option, at its full height. */
+    .sub--on::before { content: ''; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: var(--color-primary); }
     .sub__label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
     /* 22 Dec 2026 (Bilal): perfect circles; Waiting for review in the same amber as the Pending review tag. */
     .sub__count {
