@@ -1,3 +1,5 @@
+import { ActionsApi } from '../../core/api/actions-api';
+import { ActionSummary } from '../../core/models/actions';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -63,6 +65,7 @@ function setup(get: ReturnType<typeof vi.fn>, afterClosed: unknown = undefined, 
     providers: [
       provideRouter([]),
       { provide: DashboardApi, useValue: { get } },
+      { provide: ActionsApi, useValue: { summary: vi.fn(() => of(actionSummary)) } },
       { provide: ComplianceApi, useValue: { products: vi.fn(() => of({ data: [], meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 } })) } },
       { provide: SuppliersApi, useValue: { search: vi.fn(() => of([])), get: vi.fn() } },
       { provide: AuthService, useValue: { canManageTeam: () => canManage } },
@@ -74,7 +77,24 @@ function setup(get: ReturnType<typeof vi.fn>, afterClosed: unknown = undefined, 
   return { fixture, dialog, snackBar, el: fixture.nativeElement as HTMLElement };
 }
 
+let actionSummary: ActionSummary = { open: 0, overdue: 0, mine: 0 };
+
 describe('Dashboard', () => {
+  beforeEach(() => { actionSummary = { open: 0, overdue: 0, mine: 0 }; });
+
+  it('shows the open actions tile with the overdue count', async () => {
+    actionSummary = { open: 4, overdue: 1, mine: 2 };
+    const { fixture, el } = setup(vi.fn(() => of(WITH_RESULTS)));
+    await settle(fixture);
+    expect(el.querySelector('[data-test="actions-tile"]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Open actions: 4 (1 overdue)');
+  });
+
+  it('hides the actions tile when nothing is open', async () => {
+    const { fixture, el } = setup(vi.fn(() => of(WITH_RESULTS)));
+    await settle(fixture);
+    expect(el.querySelector('[data-test="actions-tile"]')).toBeNull();
+  });
+
   it('shows a progress bar while loading, then the data', async () => {
     const response = new Subject<DashboardData>();
     const { fixture, el } = setup(vi.fn(() => response.asObservable()));

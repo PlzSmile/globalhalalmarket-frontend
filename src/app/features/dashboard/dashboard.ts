@@ -23,6 +23,8 @@ import { AreaChart, Sparkline } from '../../shared/ui/charts';
 import { onLiveChange } from '../../core/live/live-changes';
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: DashboardData };
 
+import { ActionsApi } from '../../core/api/actions-api';
+import { ActionSummary } from '../../core/models/actions';
 @Component({
   selector: 'hs-dashboard',
   imports: [Skeleton, Sparkline, AreaChart,
@@ -35,6 +37,9 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: Da
 export class Dashboard implements OnInit {
   protected readonly auth = inject(AuthService);
   private readonly api = inject(DashboardApi);
+  private readonly actionsApi = inject(ActionsApi);
+  /** 21 Dec 2026: open and overdue actions (tile under the numbers). */
+  protected readonly actions = signal<ActionSummary | null>(null);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
@@ -58,6 +63,15 @@ export class Dashboard implements OnInit {
 
   ngOnInit(): void {
     void this.load();
+    void this.loadActions();
+  }
+
+  async loadActions(): Promise<void> {
+    try {
+      this.actions.set(await firstValueFrom(this.actionsApi.summary()));
+    } catch {
+      // the tile is extra: the dashboard works without it
+    }
   }
 
   async load(): Promise<void> {

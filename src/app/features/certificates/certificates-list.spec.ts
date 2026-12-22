@@ -21,7 +21,7 @@ function setup(list: ReturnType<typeof vi.fn>, query: Record<string, string> = {
       provideRouter([]),
       { provide: CertificatesApi, useValue: { list } },
       { provide: MeApi, useValue: { company: vi.fn(() => of({ id: 5, name: 'Khan Foods', reminders: { certificates: true } })) } },
-      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) }, queryParamMap: of(convertToParamMap(query)) } },
       { provide: MatDialog, useValue: { open: vi.fn(() => ({ afterClosed: () => of(dialogResult) })) } },
     ],
   });

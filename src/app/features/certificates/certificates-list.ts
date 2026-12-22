@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, firstValueFrom, map } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -31,6 +31,21 @@ type Filter = 'all' | CertificateStatus | 'expiring' | 'archived';
 interface Query { readonly search: string; readonly status: CertificateStatus | null; readonly type: CertificateType | null; readonly expiring: boolean; readonly archived: boolean; readonly page: number; }
 
 const STATUSES: readonly CertificateStatus[] = ['approved', 'pending', 'rejected'];
+
+/** The list's filters from the address (?search, status, type, expiring, archived, page). */
+function fromParams(params: ParamMap): Query {
+  const page = Number(params.get('page'));
+  const status = params.get('status');
+  const type = params.get('type');
+  return {
+    search: collapseSpaces(params.get('search') ?? '').slice(0, 100),
+    status: STATUSES.includes(status as CertificateStatus) ? (status as CertificateStatus) : null,
+    type: CERTIFICATE_TYPES.some((t) => t.value === type) ? (type as CertificateType) : null,
+    expiring: params.get('expiring') === '1',
+    archived: params.get('archived') === '1',
+    page: Number.isInteger(page) && page > 0 ? page : 1,
+  };
+}
 
 @Component({
   selector: 'hs-certificates-list',
@@ -168,27 +183,24 @@ export class CertificatesList implements OnInit {
   protected readonly date = ukDate;
   protected readonly expiry = (iso: string) => expiryNote(iso);
   private latestRequest = 0;
+  /** The filters last loaded, so the list's own URL updates do not load twice. */
+  private applied = '';
 
   constructor() {
     this.search.valueChanges.pipe(debounceTime(300), map((v) => collapseSpaces(v)), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((search) => this.go({ ...this.query(), search, page: 1 }));
+    // 22 Dec 2026: follows the URL, so the sidebar's "Waiting for review" / "Expiring soon" / "Archived" work from this page too.
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const next = fromParams(params);
+      if (JSON.stringify(next) === this.applied) return; // our own URL update (go) or nothing new
+      this.applied = JSON.stringify(next);
+      this.query.set(next);
+      this.search.setValue(next.search, { emitEvent: false });
+      void this.load();
+    });
   }
 
   ngOnInit(): void {
-    const params = this.route.snapshot.queryParamMap;
-    const page = Number(params.get('page'));
-    const status = params.get('status');
-    const type = params.get('type');
-    this.query.set({
-      search: collapseSpaces(params.get('search') ?? '').slice(0, 100),
-      status: STATUSES.includes(status as CertificateStatus) ? (status as CertificateStatus) : null,
-      type: CERTIFICATE_TYPES.some((t) => t.value === type) ? (type as CertificateType) : null,
-      expiring: params.get('expiring') === '1',
-      archived: params.get('archived') === '1',
-      page: Number.isInteger(page) && page > 0 ? page : 1,
-    });
-    this.search.setValue(this.query().search, { emitEvent: false });
-    void this.load();
     firstValueFrom(this.me.company()).then((c) => this.remindersOn.set(c.reminders?.certificates ?? null), () => undefined);
   }
 
@@ -245,6 +257,7 @@ export class CertificatesList implements OnInit {
 
   private go(query: Query): void {
     this.query.set(query);
+    this.applied = JSON.stringify(query);
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { search: query.search || null, status: query.status, type: query.type, expiring: query.expiring ? 1 : null, archived: query.archived ? 1 : null, page: query.page > 1 ? query.page : null },

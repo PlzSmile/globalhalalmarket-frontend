@@ -1,8 +1,8 @@
 /** Phase 6b: in-app notifications (GET /api/v1/notifications). */
-export type NotificationKind = 'expiry_digest' | 'recognition_lost';
+export type NotificationKind = 'expiry_digest' | 'recognition_lost' | 'action_assigned' | 'actions_overdue';
 
 export interface ReminderItem {
-  readonly kind: 'certificate' | 'recognition';
+  readonly kind: 'certificate' | 'recognition' | 'action';
   readonly id: number;
   readonly days: number;
   readonly stage?: number;

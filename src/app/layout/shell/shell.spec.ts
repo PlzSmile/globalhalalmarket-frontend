@@ -4,6 +4,8 @@ import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import { Shell, initials } from './shell';
 import { AuthService } from '../../core/auth/auth.service';
+import { of } from 'rxjs';
+import { ActionsApi } from '../../core/api/actions-api';
 
 describe('Shell', () => {
   const auth = {
@@ -12,7 +14,17 @@ describe('Shell', () => {
   };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: auth }] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: auth },
+      { provide: ActionsApi, useValue: { summary: () => of({ open: 4, overdue: 1, mine: 3 }) } }] });
+  });
+
+  it('shows the Actions item with the number of open actions that are mine', async () => {
+    const fixture = TestBed.createComponent(Shell);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Actions');
+    expect(fixture.nativeElement.querySelector('[data-test="actions-badge"]').textContent.trim()).toBe('3');
   });
 
   it('shows the real company name', () => {
@@ -66,15 +78,13 @@ describe('Shell', () => {
     expect(container.classList).toContain('is-slim');
   });
 
-  it('slides the green pill to the page being opened', async () => {
+  it('marks the page being opened in the sidebar', async () => {
     const fixture = TestBed.createComponent(Shell);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.shell__pill')).toBeNull(); // no tracker page open yet
+    expect(fixture.nativeElement.querySelector('hs-side-nav a[aria-current="page"]')).toBeNull(); // no tracker page open yet
     TestBed.inject(Router).resetConfig([{ path: 'suppliers', children: [] }]);
     await TestBed.inject(Router).navigateByUrl('/suppliers');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.shell__pill').style.transform).toBe('translateY(100px)');
-    const current = fixture.nativeElement.querySelector('.shell__nav a[aria-current="page"]');
-    expect(current.textContent).toContain('Suppliers'); // the white label follows the same page as the pill
+    expect(fixture.nativeElement.querySelector('hs-side-nav a[aria-current="page"]').textContent).toContain('Suppliers');
   });
 });

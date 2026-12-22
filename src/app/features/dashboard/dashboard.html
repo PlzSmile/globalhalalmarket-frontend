@@ -69,6 +69,16 @@
       }
     </section>
 
+    <!-- 21 Dec 2026: Actions list -->
+    @if (actions(); as a) {
+      @if (a.open > 0) {
+        <a routerLink="/actions" class="actions-tile hs-card" [class.actions-tile--overdue]="a.overdue > 0" data-test="actions-tile">
+          <mat-icon svgIcon="check" aria-hidden="true" />
+          <span>Open actions: {{ a.open }}@if (a.overdue > 0) { ({{ a.overdue }} overdue)}</span>
+        </a>
+      }
+    }
+
     <div class="grid grid--charts hs-rise">
       <mat-card appearance="outlined" class="hs-card">
         <mat-card-header>

@@ -1,3 +1,4 @@
+import { ActionsApi } from '../../core/api/actions-api';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -38,6 +39,7 @@ function setup(overrides: { products?: Record<string, unknown>; ingredients?: Re
         auditPack: overrides.auditPack ?? vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
       } },
       { provide: AuthService, useValue: { canManageTeam: () => true } },
+      { provide: ActionsApi, useValue: { forProduct: vi.fn(() => of([])) } },
       { provide: MatDialog, useValue: dialog },
       { provide: MatSnackBar, useValue: snackBar },
     ],

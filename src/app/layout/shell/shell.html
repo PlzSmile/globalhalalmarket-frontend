@@ -21,23 +21,8 @@
       }
     </div>
 
-    <p class="shell__section" aria-hidden="true">Tracker</p>
-    <mat-nav-list class="shell__nav">
-      <!-- the green pill slides to the page being opened -->
-      @if (activeIndex() >= 0) {
-        <span class="shell__pill" aria-hidden="true" [style.transform]="'translateY(' + activeIndex() * 50 + 'px)'"></span>
-      }
-      <!-- 15 Nov 2026 (Bilal): the white label follows the click at once (not when the next page has loaded) -->
-      @for (item of nav; track item.path; let i = $index) {
-        <a mat-list-item [routerLink]="item.path"
-           [activated]="i === activeIndex()" [attr.aria-current]="i === activeIndex() ? 'page' : null"
-           [matTooltip]="item.label" matTooltipPosition="right" [matTooltipDisabled]="!slim()"
-           (click)="afterNavigate()">
-          <mat-icon matListItemIcon [svgIcon]="item.icon" />
-          <span matListItemTitle>{{ item.label }}</span>
-        </a>
-      }
-    </mat-nav-list>
+    <!-- 22 Dec 2026 (Bilal): sections and groups with sub-options, open by default -->
+    <hs-side-nav class="shell__nav" [slim]="slim()" [actionsMine]="actionsMine()" (navigated)="afterNavigate()" />
     </div>
 
     <mat-nav-list class="shell__footer">

@@ -34,9 +34,10 @@ import { onLiveChange } from '../../core/live/live-changes';
 import { marketLabel } from '../../core/models/markets';
 type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'ready'; product: ProductDetail };
 
+import { ProductActionsCard } from '../actions/product-actions-card';
 @Component({
   selector: 'hs-product-detail',
-  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatMenuModule, LinkPicker, ComplianceBreakdown, ComplianceHistory],
+  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatMenuModule, LinkPicker, ComplianceBreakdown, ComplianceHistory, ProductActionsCard],
   templateUrl: './product-detail.html',
   styles: `
     :host { display: grid; gap: var(--space-4); }

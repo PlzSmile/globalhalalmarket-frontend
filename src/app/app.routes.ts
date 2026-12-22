@@ -36,6 +36,7 @@ export const routes: Routes = [
       { path: 'import', title: 'Import · Global Halal Market', loadComponent: () => import('./features/import/catalogue-import').then((m) => m.CatalogueImport) },
       { path: 'certificates', title: 'Certificates · Global Halal Market', loadComponent: () => import('./features/certificates/certificates-list').then((m) => m.CertificatesList) },
       { path: 'certificates/:id', title: 'Certificate · Global Halal Market', loadComponent: () => import('./features/certificates/certificate-detail').then((m) => m.CertificateDetailPage) },
+      { path: 'actions', title: 'Actions · Global Halal Market', loadComponent: () => import('./features/actions/actions-list').then((m) => m.ActionsList) },
       { path: '**', redirectTo: 'dashboard' },
     ],
   },

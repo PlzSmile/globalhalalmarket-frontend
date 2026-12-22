@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MarketsTab } from './markets-tab';
 import { RemindersTab } from './reminders-tab';
@@ -18,7 +20,7 @@ const TABS = ['profile', 'team', 'markets', 'reminders', 'billing', 'branding', 
   imports: [MatTabsModule, ProfileTab, TeamTab, MarketsTab, RemindersTab, BillingTab, BrandingForm, EmailTemplatesTab, ActivityTab],
   template: `
     <h1 class="page-title">Settings</h1>
-    <mat-tab-group [selectedIndex]="initialTab" mat-stretch-tabs="false" animationDuration="0ms">
+    <mat-tab-group [selectedIndex]="tab()" (selectedIndexChange)="showTab($event)" mat-stretch-tabs="false" animationDuration="0ms">
       <mat-tab label="Profile"><hs-profile-tab /></mat-tab>
       <mat-tab label="Team"><hs-team-tab /></mat-tab>
       <mat-tab label="Markets"><hs-markets-tab /></mat-tab>
@@ -49,6 +51,18 @@ const TABS = ['profile', 'team', 'markets', 'reminders', 'billing', 'branding', 
 })
 export class Settings {
   protected readonly auth = inject(AuthService);
-  /** ?tab=profile|team|markets|reminders|billing|branding|emails|activity opens that tab (links from the dashboard); anything else opens Profile. */
-  protected readonly initialTab = Math.max(0, TABS.indexOf(inject(ActivatedRoute).snapshot.queryParamMap.get('tab') as (typeof TABS)[number]));
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  /** ?tab=profile|team|markets|reminders|billing|branding|emails|activity opens that tab (links from the dashboard and,
+   * since 22 Dec 2026, the sidebar, also while Settings is already open); anything else opens Profile. */
+  protected readonly tab = toSignal(
+    this.route.queryParamMap.pipe(map((p) => Math.max(0, TABS.indexOf(p.get('tab') as (typeof TABS)[number])))),
+    { initialValue: 0 },
+  );
+
+  /** A tab chosen on the page goes into the address too, so the sidebar marks it and a reload keeps it. */
+  protected showTab(index: number): void {
+    if (index === this.tab()) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { tab: index === 0 ? null : TABS[index] }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
 }
