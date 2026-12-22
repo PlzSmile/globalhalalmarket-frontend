@@ -10,7 +10,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { IngredientsApi } from '../../core/api/ingredients-api';
 import { SuppliersApi } from '../../core/api/suppliers-api';
-import { LinkTarget, NamedRef, SupplierDetail } from '../../core/models/catalogue';
+import { LinkTarget, NamedRef, SUPPLIER_TYPES, SupplierDetail } from '../../core/models/catalogue';
 import { CertificateDetail, bodyName } from '../../core/models/certificates';
 import { errorMessage, isNotFound } from '../../shared/forms/error-message';
 import { ukDate, ukDateTime } from '../../shared/format/uk-date';
@@ -21,7 +21,7 @@ import { UploadRequestsApi } from '../../core/api/upload-requests-api';
 import { CLOSED_REASON_TEXT, UploadRequestItem } from '../../core/models/upload-requests';
 import { CertificateDialog, CertificateDialogData } from '../certificates/certificate-dialog';
 import { UploadRequestDialog, UploadRequestDialogData } from './upload-request-dialog';
-import { SupplierDialog, SupplierDialogData } from './supplier-dialog';
+import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from './supplier-dialog';
 
 import { Skeleton } from '../../shared/ui/skeleton';
 import { onLiveChange } from '../../core/live/live-changes';
@@ -51,7 +51,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
       <header class="page-top">
         <div>
           <h1 class="page-top__title">{{ supplier.name }}</h1>
-          <p class="muted">{{ supplier.country?.name ?? 'Country not set' }}</p>
+          <p class="muted">{{ place(supplier) || 'Country not set' }}</p>
           @if (supplier.contact_email) {
             <p><a [href]="mailto(supplier.contact_email)" class="mail" data-test="mailto">{{ supplier.contact_email }}</a></p>
           } @else {
@@ -63,6 +63,17 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           <button mat-stroked-button type="button" class="btn" (click)="deleteSupplier()" [disabled]="busy()">Delete</button>
         </div>
       </header>
+
+      @let facts = details(supplier);
+      @if (facts.length) {
+        <mat-card appearance="outlined" class="hs-card" data-test="supplier-details"><mat-card-content>
+          <dl class="facts">
+            @for (fact of facts; track fact.label) {
+              <div><dt>{{ fact.label }}</dt><dd>@if (fact.href) { <a [href]="fact.href" [attr.target]="fact.external ? '_blank' : null" rel="noopener noreferrer" class="mail">{{ fact.value }}</a> } @else { {{ fact.value }} }</dd></div>
+            }
+          </dl>
+        </mat-card-content></mat-card>
+      }
 
       <!-- Two cards per row on large screens (ingredients | certificates); upload requests live in the certificates card (4 Nov 2026). -->
       <div class="cards">
@@ -167,6 +178,9 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     .btn { min-height: var(--touch-target); }
     .btn + .muted { margin-top: var(--space-2); }
     .card-title { font-size: var(--text-lg); }
+    .facts { display: grid; gap: var(--space-3) var(--space-4); margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+    .facts dt { font-size: var(--text-sm); color: var(--color-text-muted); }
+    .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
     .cards { display: grid; gap: var(--space-4); align-items: start; }
     @media (min-width: 1200px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .rows { list-style: none; margin: var(--space-4) 0 0; padding: 0; }
@@ -241,6 +255,25 @@ export class SupplierDetailPage implements OnInit {
   /** Encoded, so a crafted address ("a?bcc=…") cannot add hidden recipients in the mail client. */
   protected mailto(email: string): string {
     return 'mailto:' + encodeURIComponent(email);
+  }
+
+  protected place(supplier: SupplierDetail): string {
+    return [supplier.city, supplier.country?.name].filter(Boolean).join(', ');
+  }
+
+  /** 22 Dec 2026: only the details that are filled in. */
+  protected details(s: SupplierDetail): readonly { label: string; value: string; href?: string; external?: boolean }[] {
+    const rows: { label: string; value: string | null | undefined; href?: string; external?: boolean }[] = [
+      { label: 'Supplier type', value: s.supplier_type ? SUPPLIER_TYPES[s.supplier_type] : null },
+      { label: 'Your supplier code', value: s.supplier_code },
+      { label: 'Registration number', value: s.registration_number },
+      { label: 'Website', value: s.website?.replace(/^https?:\/\//, '').replace(/\/$/, ''), href: s.website ?? undefined, external: true },
+      { label: 'Contact person', value: [s.contact_name, s.contact_role].filter(Boolean).join(', ') },
+      { label: 'Phone', value: s.contact_phone, href: s.contact_phone ? 'tel:' + s.contact_phone.replace(/[^0-9+]/g, '') : undefined },
+      { label: 'Address', value: [s.address, s.city, s.postcode].filter(Boolean).join(', ') },
+      { label: 'Notes', value: s.notes },
+    ];
+    return rows.filter((row): row is typeof row & { value: string } => !!row.value);
   }
 
   protected ingredientIds(supplier: SupplierDetail): readonly number[] {
@@ -338,9 +371,7 @@ export class SupplierDetailPage implements OnInit {
 
   protected async editSupplier(supplier: SupplierDetail): Promise<void> {
     const data: SupplierDialogData = { supplier };
-    const saved = await firstValueFrom(this.dialog.open<SupplierDialog, SupplierDialogData, SupplierDetail>(SupplierDialog, {
-      data, autoFocus: 'first-tabbable', width: '520px', maxWidth: 'calc(100vw - 32px)',
-    }).afterClosed());
+    const saved = await firstValueFrom(this.dialog.open<SupplierDialog, SupplierDialogData, SupplierDetail>(SupplierDialog, { data, ...SUPPLIER_DIALOG_SIZE }).afterClosed());
     if (saved) {
       this.state.set({ kind: 'ready', supplier: saved });
       this.notify('Supplier saved.');

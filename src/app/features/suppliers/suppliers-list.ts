@@ -16,7 +16,7 @@ import { Paginated, SupplierDetail, SupplierListItem } from '../../core/models/c
 import { AuthService } from '../../core/auth/auth.service';
 import { collapseSpaces } from '../../shared/forms/normalise';
 import { EmptyState } from '../../shared/ui/empty-state';
-import { SupplierDialog, SupplierDialogData } from './supplier-dialog';
+import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from './supplier-dialog';
 
 import { Skeleton } from '../../shared/ui/skeleton';
 import { SearchField } from '../../shared/ui/search-field';
@@ -156,9 +156,7 @@ export class SuppliersList implements OnInit {
 
   protected async add(): Promise<void> {
     const data: SupplierDialogData = { supplier: null };
-    const ref = this.dialog.open<SupplierDialog, SupplierDialogData, SupplierDetail>(SupplierDialog, {
-      data, autoFocus: 'first-tabbable', width: '520px', maxWidth: 'calc(100vw - 32px)',
-    });
+    const ref = this.dialog.open<SupplierDialog, SupplierDialogData, SupplierDetail>(SupplierDialog, { data, ...SUPPLIER_DIALOG_SIZE });
     const saved = await firstValueFrom(ref.afterClosed());
     if (saved) {
       await this.router.navigate(['/suppliers', saved.id]);

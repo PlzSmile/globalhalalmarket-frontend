@@ -8,6 +8,8 @@ export interface Paginated<T> {
 }
 
 export interface NamedRef { readonly id: number; readonly name: string; }
+/** A choice in the LinkPicker; details are small lines under the name (22 Dec 2026). */
+export interface PickerOption extends NamedRef { readonly details?: readonly string[]; }
 export type LinkTarget = { readonly id: number } | { readonly name: string };
 
 export interface ProductListItem { readonly id: number; readonly name: string; readonly sku: string | null; readonly ingredients_count: number; /** First few names, for the list tags. */ readonly ingredient_names?: readonly string[]; }
@@ -27,11 +29,28 @@ export interface DeleteIngredientResult { readonly unlinked_products: number; re
 
 export interface Country { readonly code: string; readonly name: string; }
 export interface SupplierListItem { readonly id: number; readonly name: string; readonly country: Country | null; readonly ingredients_count: number; readonly ingredient_names?: readonly string[]; }
-export interface SupplierDetail {
+/** 22 Dec 2026: what kind of company a supplier is (information only). Same values as App\Enums\SupplierType. */
+export type SupplierType = 'manufacturer' | 'trader' | 'distributor' | 'farm' | 'slaughterhouse' | 'other';
+export const SUPPLIER_TYPES: Readonly<Record<SupplierType, string>> = {
+  manufacturer: 'Manufacturer', trader: 'Trader or importer', distributor: 'Distributor or wholesaler',
+  farm: 'Farm or grower', slaughterhouse: 'Slaughterhouse', other: 'Other',
+};
+/** The optional text details of a supplier, all editable in the supplier dialog. */
+export interface SupplierExtras {
+  readonly supplier_type?: SupplierType | null; readonly supplier_code?: string | null; readonly registration_number?: string | null;
+  readonly website?: string | null; readonly contact_name?: string | null; readonly contact_role?: string | null; readonly contact_phone?: string | null;
+  readonly address?: string | null; readonly city?: string | null; readonly postcode?: string | null; readonly notes?: string | null;
+}
+/** One supplier in the product page's dropdown. */
+export interface SupplierOption extends NamedRef {
+  readonly supplier_type: SupplierType | null; readonly supplier_code: string | null; readonly city: string | null; readonly country: Country | null;
+  readonly contact_name: string | null; readonly contact_email: string | null; readonly contact_phone: string | null;
+}
+export interface SupplierDetail extends SupplierExtras {
   readonly id: number; readonly name: string; readonly contact_email: string | null;
   readonly country: Country | null; readonly ingredients: readonly NamedRef[];
   /** Phase 6b: ask automatically for the renewed certificate 30 days before expiry (default true). */
   readonly auto_chase?: boolean;
   readonly certificates?: readonly CertificateListItem[];
 }
-export interface SupplierInput { readonly name: string; readonly contact_email: string | null; readonly country_code: string | null; readonly auto_chase?: boolean; }
+export interface SupplierInput extends SupplierExtras { readonly name: string; readonly contact_email: string | null; readonly country_code: string | null; readonly auto_chase?: boolean; }

@@ -78,18 +78,34 @@
               </div>
               <p class="ingredient__meta" [class.ingredient__cert--expired]="certificateExpired(ingredient)" [attr.data-test]="'cert-' + ingredient.id">{{ certificateText(ingredient) }}</p>
               @if (ingredient.suppliers.length) {
-                <mat-chip-set [attr.aria-label]="'Suppliers of ' + ingredient.name">
+                <!-- 22 Dec 2026 (Bilal): the next step after adding a supplier is its certificate, so it starts here. -->
+                <ul class="suppliers" [attr.aria-label]="'Suppliers of ' + ingredient.name">
                   @for (supplier of ingredient.suppliers; track supplier.id) {
-                    <mat-chip [removable]="true" (removed)="unlinkSupplier(ingredient, supplier)" [disabled]="busy()">
-                      {{ supplier.name }}
-                      <button matChipRemove type="button" [attr.aria-label]="'Remove ' + supplier.name + ' from ' + ingredient.name"><mat-icon svgIcon="close" /></button>
-                    </mat-chip>
+                    <li class="supplier" [attr.data-test]="'supplier-' + ingredient.id + '-' + supplier.id">
+                      <a [routerLink]="['/suppliers', supplier.id]" class="supplier__name" title="Open the supplier page">{{ supplier.name }}</a>
+                      <span class="supplier__actions">
+                        <button mat-stroked-button type="button" class="btn" [matMenuTriggerFor]="certMenu" [disabled]="busy()"
+                                [attr.aria-label]="'Add certificate from ' + supplier.name" [attr.data-test]="'add-cert-' + ingredient.id + '-' + supplier.id">
+                          <mat-icon svgIcon="plus" /> Add certificate
+                        </button>
+                        <mat-menu #certMenu="matMenu">
+                          <button mat-menu-item type="button" (click)="requestCertificate(supplier)" data-test="request-certificate"><mat-icon svgIcon="mail" /> Request from supplier by email</button>
+                          <button mat-menu-item type="button" (click)="addCertificate(supplier)" data-test="upload-certificate"><mat-icon svgIcon="upload" /> Upload the PDF yourself</button>
+                        </mat-menu>
+                        <button mat-icon-button type="button" [matMenuTriggerFor]="supplierMenu" [disabled]="busy()" [attr.aria-label]="'More for ' + supplier.name"><mat-icon svgIcon="more" /></button>
+                        <mat-menu #supplierMenu="matMenu">
+                          <a mat-menu-item [routerLink]="['/suppliers', supplier.id]">Open supplier page</a>
+                          <button mat-menu-item type="button" (click)="editSupplier(supplier)" data-test="edit-supplier">Edit supplier details</button>
+                          <button mat-menu-item type="button" (click)="unlinkSupplier(ingredient, supplier)">Remove from {{ ingredient.name }}</button>
+                        </mat-menu>
+                      </span>
+                    </li>
                   }
-                </mat-chip-set>
+                </ul>
               } @else {
                 <p class="ingredient__meta">No supplier yet.</p>
               }
-              <hs-link-picker label="Add supplier" [testId]="'add-supplier-' + ingredient.id" [search]="searchSuppliers"
+              <hs-link-picker #picker label="Add supplier" [editable]="true" (edit)="editSupplier($event, picker)" [testId]="'add-supplier-' + ingredient.id" [search]="searchSuppliers"
                               [excludeIds]="supplierIds(ingredient)" [busy]="busy()" (picked)="linkSupplier(ingredient, $event)" />
             </li>
           }

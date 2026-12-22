@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { ApiItem } from '../models/auth';
-import { LinkTarget, NamedRef, Paginated, SupplierDetail, SupplierInput, SupplierListItem } from '../models/catalogue';
+import { LinkTarget, NamedRef, Paginated, SupplierDetail, SupplierInput, SupplierListItem, SupplierOption } from '../models/catalogue';
 import { linkBody, listParams } from './products-api';
 
 @Injectable({ providedIn: 'root' })
@@ -16,6 +16,11 @@ export class SuppliersApi {
   /** For the LinkPicker: first page of matches as id/name pairs. */
   search(text: string): Observable<readonly NamedRef[]> {
     return this.list(text, 1).pipe(map((page) => page.data.map(({ id, name }) => ({ id, name }))));
+  }
+
+  /** 22 Dec 2026: suppliers with their details, for the product page's dropdown. */
+  options(text: string): Observable<readonly SupplierOption[]> {
+    return this.http.get<ApiItem<readonly SupplierOption[]>>('/api/v1/suppliers/options', { params: text ? { search: text } : {} }).pipe(map((r) => r.data));
   }
 
   get(id: number): Observable<SupplierDetail> {

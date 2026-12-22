@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom, map } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -12,8 +11,9 @@ import { ComplianceApi } from '../../core/api/compliance-api';
 import { IngredientsApi } from '../../core/api/ingredients-api';
 import { ProductsApi } from '../../core/api/products-api';
 import { SuppliersApi } from '../../core/api/suppliers-api';
+import { UploadRequestsApi } from '../../core/api/upload-requests-api';
 import { AuthService } from '../../core/auth/auth.service';
-import { LinkTarget, NamedRef, ProductDetail, ProductIngredient } from '../../core/models/catalogue';
+import { LinkTarget, NamedRef, PickerOption, ProductDetail, ProductIngredient, SUPPLIER_TYPES, SupplierDetail, SupplierExtras, SupplierOption } from '../../core/models/catalogue';
 import { MarketBreakdown } from '../../core/models/compliance';
 import { AuthorityCode } from '../../core/models/markets';
 import { saveDownload } from '../../shared/format/save-download';
@@ -25,6 +25,10 @@ import { LinkPicker } from '../../shared/ui/link-picker';
 import { NameDialog, NameDialogData } from '../../shared/ui/name-dialog';
 import { ComplianceBreakdown } from '../compliance/compliance-breakdown';
 import { ComplianceHistory } from '../compliance/compliance-history';
+import { CertificateDetail } from '../../core/models/certificates';
+import { CertificateDialog, CertificateDialogData } from '../certificates/certificate-dialog';
+import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from '../suppliers/supplier-dialog';
+import { UploadRequestDialog, UploadRequestDialogData } from '../suppliers/upload-request-dialog';
 import { ProductDialog, ProductDialogData } from './product-dialog';
 import { ShareDialog, ShareDialogData } from './share-dialog';
 import { ShipmentDialog, ShipmentDialogData } from './shipment-dialog';
@@ -35,9 +39,17 @@ import { marketLabel } from '../../core/models/markets';
 type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'ready'; product: ProductDetail };
 
 import { ProductActionsCard } from '../actions/product-actions-card';
+/** The small lines under a supplier's name in the dropdown: only what is filled in. */
+export function supplierLines(s: SupplierExtras & Pick<SupplierOption, 'country' | 'contact_email'>): readonly string[] {
+  return [
+    [s.supplier_type ? SUPPLIER_TYPES[s.supplier_type] : null, [s.city, s.country?.name].filter(Boolean).join(', '), s.supplier_code ? `Code ${s.supplier_code}` : null],
+    [s.contact_name, s.contact_email, s.contact_phone],
+  ].map((parts) => parts.filter(Boolean).join(' · ')).filter((line) => line !== '');
+}
+
 @Component({
   selector: 'hs-product-detail',
-  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatChipsModule, MatIconModule, MatMenuModule, LinkPicker, ComplianceBreakdown, ComplianceHistory, ProductActionsCard],
+  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, ComplianceBreakdown, ComplianceHistory, ProductActionsCard],
   templateUrl: './product-detail.html',
   styles: `
     :host { display: grid; gap: var(--space-4); }
@@ -62,6 +74,10 @@ import { ProductActionsCard } from '../actions/product-actions-card';
     .ingredient__name { font-weight: var(--weight-semibold); }
     .ingredient__meta { color: var(--color-text-subtle); font-size: var(--text-sm); margin: 0; }
     .ingredient__cert--expired { color: var(--color-danger-fg); }
+    .suppliers { list-style: none; margin: 0; padding: 0; display: grid; }
+    .supplier { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); padding-block: var(--space-1); border-top: 1px solid var(--color-border); }
+    .supplier__name { display: inline-flex; align-items: center; min-height: var(--touch-target); min-width: 0; overflow-wrap: anywhere; font-weight: var(--weight-semibold); }
+    .supplier__actions { display: inline-flex; align-items: center; gap: var(--space-2); }
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
     .compliance-error { display: grid; gap: var(--space-3); justify-items: start; }
   `,
@@ -73,6 +89,7 @@ export class ProductDetailPage implements OnInit {
   private readonly products = inject(ProductsApi);
   private readonly ingredients = inject(IngredientsApi);
   private readonly suppliers = inject(SuppliersApi);
+  private readonly uploads = inject(UploadRequestsApi);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
@@ -143,7 +160,8 @@ export class ProductDetailPage implements OnInit {
   }
 
   protected readonly searchIngredients =(text: string): Observable<readonly NamedRef[]> => this.ingredients.search(text);
-  protected readonly searchSuppliers = (text: string): Observable<readonly NamedRef[]> => this.suppliers.search(text);
+  protected readonly searchSuppliers = (text: string): Observable<readonly PickerOption[]> =>
+    this.suppliers.options(text).pipe(map((list) => list.map((s) => ({ id: s.id, name: s.name, details: supplierLines(s) }))));
 
   private get productId(): number {
     return Number(this.id());
@@ -211,7 +229,7 @@ export class ProductDetailPage implements OnInit {
     await this.run(async () => {
       await firstValueFrom(this.ingredients.linkSupplier(ingredient.id, target));
       await this.load();
-      this.notify(`${'name' in target ? target.name : 'Supplier'} added to ${ingredient.name}.`);
+      this.notify(`${'name' in target ? target.name : 'Supplier'} added to ${ingredient.name}. Next: press Add certificate.`);
     }, 'The supplier could not be added. Please try again.');
   }
 
@@ -221,6 +239,44 @@ export class ProductDetailPage implements OnInit {
       await this.load();
       this.notify(`${supplier.name} removed from ${ingredient.name}.`);
     }, 'The supplier could not be removed. Please try again.');
+  }
+
+  /** From the dropdown (then the list shows again with the new details) or from a linked supplier's menu. */
+  protected async editSupplier(supplier: NamedRef, picker?: LinkPicker): Promise<void> {
+    let data: SupplierDialogData;
+    try {
+      data = { supplier: await firstValueFrom(this.suppliers.get(supplier.id)) };
+    } catch (error) {
+      picker?.editReady(false);
+      this.snackBar.open(errorMessage(error, 'The supplier could not be opened. Please try again.'), 'Close', { duration: 6000 });
+      return;
+    }
+    picker?.editReady(true);
+    const saved = await firstValueFrom(this.dialog.open<SupplierDialog, SupplierDialogData, SupplierDetail>(SupplierDialog, { data, ...SUPPLIER_DIALOG_SIZE }).afterClosed());
+    picker?.reopen(saved ? { id: saved.id, name: saved.name, details: supplierLines(saved) } : undefined);
+    if (saved) {
+      this.notify('Supplier saved.');
+      await this.load(true);
+    }
+  }
+
+  protected async addCertificate(supplier: NamedRef): Promise<void> {
+    const data: CertificateDialogData = { certificate: null, supplier: { id: supplier.id, name: supplier.name } };
+    const saved = await firstValueFrom(this.dialog.open<CertificateDialog, CertificateDialogData, CertificateDetail>(CertificateDialog, {
+      data, autoFocus: 'first-tabbable', width: '640px', maxWidth: 'calc(100vw - 32px)',
+    }).afterClosed());
+    if (saved) {
+      await this.load(true);
+      this.notify('Certificate saved.');
+    }
+  }
+
+  protected async requestCertificate(supplier: NamedRef): Promise<void> {
+    await this.run(async () => {
+      const [detail, requests] = await Promise.all([firstValueFrom(this.suppliers.get(supplier.id)), firstValueFrom(this.uploads.list(supplier.id))]);
+      const data: UploadRequestDialogData = { supplier: detail, hasOpenLink: requests.some((r) => r.status === 'open') };
+      this.dialog.open(UploadRequestDialog, { data, autoFocus: false, width: '1400px', maxWidth: 'calc(100vw - 32px)', height: 'calc(100dvh - 32px)', maxHeight: 'calc(100dvh - 32px)' });
+    }, 'The request could not be opened. Please try again.');
   }
 
   protected async renameIngredient(ingredient: ProductIngredient): Promise<void> {

@@ -53,6 +53,31 @@ describe('LinkPicker', () => {
     expect(picker['text'].value).toBe('');
   });
 
+  it('edits an option without picking it', () => {
+    const { fixture, picker, picked } = render();
+    fixture.componentRef.setInput('editable', true);
+    fixture.detectChanges();
+    const edited: NamedRef[] = [];
+    fixture.componentInstance.edit.subscribe((e) => edited.push(e));
+    const event = { stopPropagation: vi.fn() };
+    picker['requestEdit'](event, { id: 1, name: 'Gelatin', details: ['UK'] });
+    expect(event.stopPropagation).toHaveBeenCalled();
+    expect(edited).toEqual([{ id: 1, name: 'Gelatin' }]);
+    expect(picked).toEqual([]);
+
+    // A spinner on this option until the parent says the record is loaded; a second click does nothing.
+    expect(picker['editingId']()).toBe(1);
+    picker['requestEdit'](event, { id: 2, name: 'Gelatin powder' });
+    expect(edited).toHaveLength(1);
+    fixture.componentInstance.editReady(true);
+    expect(picker['editingId']()).toBeNull();
+
+    // The saved change shows at once, before the server answers.
+    picker['results'].set(RESULTS);
+    fixture.componentInstance.reopen({ id: 1, name: 'Gelatin', details: ['Leeds'] });
+    expect(picker['options']()[0]).toEqual({ id: 1, name: 'Gelatin', details: ['Leeds'] });
+  });
+
   it('ignores picks while busy', () => {
     const { picker, picked } = render([], true);
     picker['select']({ id: 1, name: 'Gelatin' });

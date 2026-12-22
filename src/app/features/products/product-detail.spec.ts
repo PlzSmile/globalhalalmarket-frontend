@@ -6,10 +6,11 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { ProductDetailPage } from './product-detail';
+import { ProductDetailPage, supplierLines } from './product-detail';
 import { ProductsApi } from '../../core/api/products-api';
 import { IngredientsApi } from '../../core/api/ingredients-api';
 import { SuppliersApi } from '../../core/api/suppliers-api';
+import { UploadRequestsApi } from '../../core/api/upload-requests-api';
 import { ComplianceApi } from '../../core/api/compliance-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProductDetail } from '../../core/models/catalogue';
@@ -19,6 +20,7 @@ const PRODUCT: ProductDetail = {
   id: 7, name: 'Chicken sausage', sku: 'CS-500',
   ingredients: [{ id: 3, name: 'Gelatin', products_count: 2, suppliers: [{ id: 5, name: 'Acme Gelatin' }] }],
 };
+const SUPPLIER = { id: 5, name: 'Acme Gelatin', contact_email: 'q@acme.test', country: null, ingredients: [{ id: 3, name: 'Gelatin' }] };
 const NOT_FOUND = new HttpErrorResponse({ status: 404 });
 
 function setup(overrides: { products?: Record<string, unknown>; ingredients?: Record<string, unknown>; confirm?: unknown; auditPack?: unknown } = {}) {
@@ -31,7 +33,8 @@ function setup(overrides: { products?: Record<string, unknown>; ingredients?: Re
       provideRouter([]),
       { provide: ProductsApi, useValue: products },
       { provide: IngredientsApi, useValue: ingredients },
-      { provide: SuppliersApi, useValue: { search: vi.fn(() => of([])) } },
+      { provide: SuppliersApi, useValue: { options: vi.fn(() => of([])), get: vi.fn(() => of(SUPPLIER)) } },
+      { provide: UploadRequestsApi, useValue: { list: vi.fn(() => of([{ status: 'open' }])) } },
       { provide: ComplianceApi, useValue: {
         product: vi.fn(() => of([{ market: 'JAKIM', authority: 'JAKIM', status: 'red', next_expiry_on: null, reasons: ['Gelatin — No supplier linked — link a supplier'], ingredients: [] }])),
         history: vi.fn(() => of({ data: [], meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 } })),
@@ -77,6 +80,48 @@ describe('ProductDetailPage', () => {
     await page['unlinkSupplier'](PRODUCT.ingredients[0], PRODUCT.ingredients[0].suppliers[0]);
     expect(ingredients.unlinkSupplier).toHaveBeenCalledWith(3, 5);
     expect(products.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('links each supplier to its page and offers the certificate step', async () => {
+    const { fixture, page, el, dialog } = setup();
+    await settle(fixture);
+    expect(el.querySelector('[data-test="supplier-3-5"] a')?.getAttribute('href')).toBe('/suppliers/5');
+    expect(el.querySelector('[data-test="add-cert-3-5"]')?.textContent).toContain('Add certificate');
+
+    await page['addCertificate']({ id: 5, name: 'Acme Gelatin' });
+    expect((dialog.open.mock.calls[0] as unknown[])[1]).toMatchObject({ data: { certificate: null, supplier: { id: 5, name: 'Acme Gelatin' } } });
+    await page['requestCertificate']({ id: 5, name: 'Acme Gelatin' });
+    expect((dialog.open.mock.calls[1] as unknown[])[1]).toMatchObject({ data: { supplier: SUPPLIER, hasOpenLink: true } });
+  });
+
+  it('edits a supplier with its full details, then refreshes the page and the dropdown', async () => {
+    const { fixture, page, dialog, products } = setup();
+    await settle(fixture);
+    const picker = { reopen: vi.fn(), editReady: vi.fn() };
+    dialog.open.mockReturnValue({ afterClosed: () => of({ ...SUPPLIER, city: 'Leeds' }) } as never);
+    await page['editSupplier']({ id: 5, name: 'Acme Gelatin' }, picker);
+    expect((dialog.open.mock.calls[0] as unknown[])[1]).toMatchObject({ data: { supplier: SUPPLIER } });
+    expect(picker.editReady).toHaveBeenCalledWith(true);
+    expect(products.get).toHaveBeenCalledTimes(2);
+    expect(picker.reopen).toHaveBeenCalledWith({ id: 5, name: 'Acme Gelatin', details: ['Leeds', 'q@acme.test'] });
+  });
+
+  it('keeps the dropdown open and explains when the supplier cannot be loaded for editing', async () => {
+    const { fixture, page, dialog, snackBar } = setup();
+    await settle(fixture);
+    (TestBed.inject(SuppliersApi) as unknown as { get: ReturnType<typeof vi.fn> }).get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const picker = { reopen: vi.fn(), editReady: vi.fn() };
+    await page['editSupplier']({ id: 5, name: 'Acme Gelatin' }, picker);
+    expect(picker.editReady).toHaveBeenCalledWith(false);
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(snackBar.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows only the filled-in details under a supplier name', () => {
+    const empty = { id: 1, name: 'A', supplier_type: null, supplier_code: null, city: null, country: null, contact_name: null, contact_email: null, contact_phone: null };
+    expect(supplierLines(empty)).toEqual([]);
+    expect(supplierLines({ ...empty, supplier_type: 'farm', city: 'Leeds', country: { code: 'GB', name: 'United Kingdom' }, contact_email: 'a@b.test', contact_phone: '020' }))
+      .toEqual(['Farm or grower · Leeds, United Kingdom', 'a@b.test · 020']);
   });
 
   it('confirms with the product count before deleting an ingredient everywhere', async () => {

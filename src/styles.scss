@@ -71,6 +71,19 @@ a { color: var(--color-link); }
 /* Autocomplete in a dialog on a phone: long names wrap instead of scrolling sideways. */
 .mat-mdc-autocomplete-panel { overflow-x: hidden; max-width: calc(100vw - var(--space-8)); }
 .mat-mdc-autocomplete-panel .mat-mdc-option .mdc-list-item__primary-text { white-space: normal; overflow-wrap: anywhere; }
+/* Supplier dropdown (22 Dec 2026, Bilal): details under the name, Edit on the right, a light line between options. */
+.picker-panel .mat-mdc-option { padding-block: var(--space-2); }
+.picker-panel .mat-mdc-option + .mat-mdc-option { border-top: 1px solid var(--color-border); }
+.picker-panel .mat-mdc-option .mdc-list-item__primary-text { flex: 1; min-width: 0; margin: 0; }
+.picker-option { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.picker-option__text { display: grid; gap: var(--space-half); min-width: 0; }
+.picker-option__name { font-weight: var(--weight-semibold); line-height: 1.3; }
+.picker-option__detail { font-size: var(--text-xs); line-height: 1.4; color: var(--color-text-muted); }
+.picker-option__edit { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--color-primary); cursor: pointer; }
+/* A thin green square around the icon (Bilal); the 44px button around it stays easy to tap. */
+.picker-option__edit .mat-icon.mat-icon { box-sizing: border-box; width: 30px; height: 30px; margin: 0; padding: 5px; border: 1px solid var(--color-primary); color: inherit; }
+.picker-option__edit:hover .mat-icon.mat-icon { background: var(--color-primary-soft); }
+.picker-option__wait { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; }
 
 .visually-hidden {
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;

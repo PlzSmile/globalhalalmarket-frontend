@@ -8,6 +8,8 @@ import { SuppliersApi } from '../../core/api/suppliers-api';
 import { CountriesApi } from '../../core/api/countries-api';
 
 const GB = { code: 'GB', name: 'United Kingdom' };
+/** Every optional detail left empty. */
+const EMPTY = { supplier_type: null, supplier_code: null, registration_number: null, website: null, contact_name: null, contact_role: null, contact_phone: null, address: null, city: null, postcode: null, notes: null };
 const SAVED = { id: 5, name: 'Acme', contact_email: 'q@acme.test', country: GB, ingredients: [] };
 
 function setup(data: SupplierDialogData, api: Record<string, unknown>, countries: () => unknown = () => of([GB, { code: 'MY', name: 'Malaysia' }])) {
@@ -30,9 +32,9 @@ describe('SupplierDialog', () => {
   it('creates with a chosen country code and a blank email as null', async () => {
     const create = vi.fn(() => of(SAVED));
     const { close, dialog } = setup({ supplier: null }, { create });
-    dialog['form'].setValue({ name: ' Acme ', contact_email: ' ', country: GB });
+    dialog['form'].patchValue({ name: ' Acme ', contact_email: ' ', country: GB });
     await dialog['save']();
-    expect(create).toHaveBeenCalledWith({ name: 'Acme', contact_email: null, country_code: 'GB', auto_chase: true });
+    expect(create).toHaveBeenCalledWith({ ...EMPTY, name: 'Acme', contact_email: null, country_code: 'GB', auto_chase: true });
     expect(close).toHaveBeenCalledWith(SAVED);
   });
 
@@ -41,9 +43,9 @@ describe('SupplierDialog', () => {
     const { fixture, dialog } = setup({ supplier: null }, { create }, () => throwError(() => new Error('down')));
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(dialog['filteredCountries']()).toEqual([]);
-    dialog['form'].setValue({ name: 'Acme', contact_email: '', country: '' });
+    dialog['form'].patchValue({ name: 'Acme', contact_email: '', country: '' });
     await dialog['save']();
-    expect(create).toHaveBeenCalledWith({ name: 'Acme', contact_email: null, country_code: null, auto_chase: true });
+    expect(create).toHaveBeenCalledWith({ ...EMPTY, name: 'Acme', contact_email: null, country_code: null, auto_chase: true });
   });
 
   it('filters countries by the typed text', () => {
@@ -55,7 +57,7 @@ describe('SupplierDialog', () => {
   it('refuses a typed country that was not picked from the list', async () => {
     const create = vi.fn(() => of(SAVED));
     const { fixture, dialog, el } = setup({ supplier: null }, { create });
-    dialog['form'].setValue({ name: 'Acme', contact_email: '', country: 'Narnia' });
+    dialog['form'].patchValue({ name: 'Acme', contact_email: '', country: 'Narnia' });
     await dialog['save']();
     fixture.detectChanges();
     expect(create).not.toHaveBeenCalled();
@@ -66,12 +68,23 @@ describe('SupplierDialog', () => {
     const error = new HttpErrorResponse({ status: 422, error: { errors: { name: ['You already have a supplier called Zed.'] } } });
     const update = vi.fn(() => throwError(() => error));
     const { fixture, dialog, el } = setup({ supplier: SAVED }, { update });
-    expect(dialog['form'].getRawValue()).toEqual({ name: 'Acme', contact_email: 'q@acme.test', country: GB });
+    expect(dialog['form'].getRawValue()).toMatchObject({ name: 'Acme', contact_email: 'q@acme.test', country: GB });
     dialog['form'].controls.name.setValue('Zed');
     await dialog['save']();
     fixture.detectChanges();
-    expect(update).toHaveBeenCalledWith(5, { name: 'Zed', contact_email: 'q@acme.test', country_code: 'GB', auto_chase: true });
+    expect(update).toHaveBeenCalledWith(5, { ...EMPTY, name: 'Zed', contact_email: 'q@acme.test', country_code: 'GB', auto_chase: true });
     expect(el.textContent).toContain('You already have a supplier called Zed.');
+  });
+
+  it('sends every detail, tidied, and shows a wrong phone number from the server on its field', async () => {
+    const error = new HttpErrorResponse({ status: 422, error: { errors: { contact_phone: ['Enter a valid phone number.'] } } });
+    const create = vi.fn(() => throwError(() => error));
+    const { fixture, dialog, el } = setup({ supplier: null }, { create });
+    dialog['form'].patchValue({ name: 'Acme', supplier_type: 'manufacturer', supplier_code: ' SUP-1 ', city: ' Leeds ', contact_name: 'Aisha  Khan', contact_phone: 'abc', notes: ' Line 1\nLine 2 ' });
+    await dialog['save']();
+    fixture.detectChanges();
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ supplier_type: 'manufacturer', supplier_code: 'SUP-1', city: 'Leeds', contact_name: 'Aisha Khan', notes: 'Line 1\nLine 2', website: null }));
+    expect(el.textContent).toContain('Enter a valid phone number.');
   });
 
   it('can stop automatic requests for a renewed certificate, and shows the saved choice when editing', async () => {
