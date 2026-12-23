@@ -91,6 +91,12 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           } @else if (c.file.scan === 'pending' && !scanWatching()) {
             <button mat-stroked-button type="button" class="btn" (click)="load()" [disabled]="busy()" data-test="scan-refresh">Check again</button>
           }
+          @if (c.body?.check_url; as checkUrl) {
+            <!-- 23 Dec 2026: the certifier's own page for checking a certificate, in a new tab -->
+            <a mat-stroked-button class="btn" [href]="checkUrl" target="_blank" rel="noopener noreferrer" data-test="verify">
+              <mat-icon svgIcon="external" /> Verify on certifier's website<span class="visually-hidden"> (opens in a new tab)</span>
+            </a>
+          }
           @if (c.archived_at) {
             <button mat-stroked-button type="button" class="btn" (click)="restore()" [disabled]="busy()" data-test="restore">Restore</button>
           } @else {

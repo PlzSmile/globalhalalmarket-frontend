@@ -61,6 +61,19 @@ describe('CertificateDetailPage', () => {
     expect(data.data).toEqual({ bodyId: 9, bodyName: 'Halal Monitoring Committee' });
   });
 
+  it('links to the certifier\'s own check page only when it has one (23 Dec 2026)', async () => {
+    const url = 'https://certifier.example/check';
+    const { fixture, el } = setup({ get: vi.fn(() => of({ ...CERT, body: { ...CERT.body, check_url: url } })) });
+    await settle(fixture);
+    const link = el.querySelector('[data-test="verify"]') as HTMLAnchorElement;
+    expect([link.getAttribute('href'), link.target, link.rel]).toEqual([url, '_blank', 'noopener noreferrer']);
+
+    TestBed.resetTestingModule();
+    const without = setup();
+    await settle(without.fixture);
+    expect(without.el.querySelector('[data-test="verify"]')).toBeNull();
+  });
+
   it('downloads through a fresh signed link without storing it', async () => {
     const { fixture, page, certificates, navigation } = setup();
     await settle(fixture);

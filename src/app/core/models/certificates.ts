@@ -44,6 +44,8 @@ export interface CertificateListItem {
 export type FileScan = 'clean' | 'pending' | 'infected' | 'failed';
 
 export interface CertificateDetail extends CertificateListItem {
+  /** check_url: the certifier's own page for checking a certificate; null when it has none (23 Dec 2026). */
+  readonly body: (NamedRef & { readonly check_url?: string | null }) | null;
   readonly scope: string | null;
   readonly ingredients: readonly NamedRef[];
   /** scan: the file's virus check (30 Oct 2026); only a clean file can be downloaded. */
