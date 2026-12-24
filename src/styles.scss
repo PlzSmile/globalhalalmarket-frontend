@@ -107,7 +107,21 @@ a { color: var(--color-link); }
 @media (max-width: 767px) {
   body { font-size: var(--text-base); }
   html { --text-xs: var(--text-sm); --mat-form-field-subscript-text-size: var(--text-sm); }
-  .mat-mdc-button-base:not(.mat-mdc-icon-button) { min-height: var(--touch-target); }
+  /* Buttons are drawn smaller (24 Dec 2026, Bilal), Material's invisible touch target keeps the 44px tap size.
+     The main button of a form (Log in, Save) and the buttons beside it keep the full height.
+     The repeated class wins over the components' own `.btn { min-height }`. */
+  .mat-mdc-button-base.mat-mdc-button-base.mat-mdc-button-base:not(.mat-mdc-icon-button) {
+    --button-height: var(--button-height-phone);
+    min-height: var(--button-height);
+    @each $kind in (filled, outlined, tonal, protected, text) { --mat-button-#{$kind}-container-height: var(--button-height); }
+    @each $kind in (filled, outlined, tonal, protected) {
+      --mat-button-#{$kind}-horizontal-padding: var(--button-padding-phone);
+      --mat-button-#{$kind}-icon-offset: -4px;
+      --mat-button-#{$kind}-icon-spacing: 6px;
+    }
+    &[type='submit'], &.auth-submit, .mat-mdc-dialog-actions &, :has(> [type='submit']) > & { --button-height: var(--touch-target); }
+    .mat-mdc-button-touch-target { height: var(--touch-target); }
+  }
 
   /* Hints and errors take their real height (a 2-line hint pushes the next field down instead of overlapping it),
      with the same minimum room Material reserves. */
