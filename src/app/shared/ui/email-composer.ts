@@ -94,6 +94,8 @@ export class EmailComposer {
   readonly ingredientIds = input<readonly number[]>([]);
   /** 19 Nov 2026: the certificate type the request asks for (fills [Certificate Type] in the preview). */
   readonly certificateType = input<string>('halal');
+  /** 25 Dec 2026: the link also asks halal questions (adds one line to the email). */
+  readonly withQuestions = input(false);
   readonly subject = model('');
   readonly message = model('');
 
@@ -112,7 +114,7 @@ export class EmailComposer {
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
     effect(() => {
-      const input = { kind: this.kind(), subject: this.subject(), message: this.message(), supplier_id: this.supplierId(), ingredient_ids: this.ingredientIds(), certificate_type: this.certificateType() };
+      const input = { kind: this.kind(), subject: this.subject(), message: this.message(), supplier_id: this.supplierId(), ingredient_ids: this.ingredientIds(), certificate_type: this.certificateType(), ...(this.withQuestions() ? { with_questions: true } : {}) };
       clearTimeout(this.timer);
       this.timer = setTimeout(() => void this.refresh(input), PREVIEW_DELAY_MS);
     });

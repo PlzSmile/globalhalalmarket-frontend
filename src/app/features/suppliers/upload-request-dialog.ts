@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,6 +13,7 @@ import { UploadRequestsApi } from '../../core/api/upload-requests-api';
 import { SupplierDetail } from '../../core/models/catalogue';
 import { CERTIFICATE_TYPES, CertificateType } from '../../core/models/certificates';
 import { EmailTemplate, MAX_RECIPIENTS } from '../../core/models/email-templates';
+import { HALAL_QUESTIONS, HalalQuestionKey } from '../../core/models/questionnaires';
 import { SentUploadRequest } from '../../core/models/upload-requests';
 import { errorMessage } from '../../shared/forms/error-message';
 import { ukDateTime } from '../../shared/format/uk-date';
@@ -59,11 +60,11 @@ export interface UploadRequestDialogData {
     } @else {
       <form class="send-form" (submit)="$event.preventDefault(); submit(true)" novalidate>
         <mat-dialog-content class="send">
-          @if (formError(); as message) { <p class="notice notice--error" role="alert" data-test="form-error">{{ message }}</p> }
+          @if (formError(); as message) { <p class="notice notice--error" role="alert" #errorBox data-test="form-error">{{ message }}</p> }
           @if (data.hasOpenLink) { <p class="notice notice--info" data-test="replaces">Sending a new link stops the open link for this supplier.</p> }
           @if (template(); as t) {
             <hs-email-composer kind="upload_request" [placeholders]="t.placeholders" [supplierId]="data.supplier.id" [ingredientIds]="ingredientIds()"
-              [certificateType]="certificateType()" [(subject)]="subject" [(message)]="message">
+              [certificateType]="certificateType()" [withQuestions]="questionKeys().length > 0" [(subject)]="subject" [(message)]="message">
               <!-- 19 Nov 2026 (Bilal): ask for one certificate type, as in the manual; halal by default. -->
               <mat-form-field appearance="outline" class="type-field">
                 <mat-label>Certificate type</mat-label>
@@ -78,6 +79,16 @@ export interface UploadRequestDialogData {
                   <mat-checkbox [checked]="selected().has(ingredient.id)" (change)="toggle(ingredient.id, $event.checked)">{{ ingredient.name }}</mat-checkbox>
                 }
               </fieldset>
+              <!-- 25 Dec 2026: halal questions, answered on the same page as the upload. Off unless the customer wants them. -->
+              <mat-checkbox class="ask" [checked]="askQuestions()" (change)="askQuestions.set($event.checked)" data-test="ask-questions">Also ask halal questions</mat-checkbox>
+              @if (askQuestions()) {
+                <fieldset class="ingredients" data-test="questions">
+                  <legend class="field-label">Questions for the supplier</legend>
+                  @for (question of allQuestions; track question.key) {
+                    <mat-checkbox [checked]="questions().has(question.key)" (change)="toggleQuestion(question.key, $event.checked)">{{ question.label }}</mat-checkbox>
+                  }
+                </fieldset>
+              }
               <hs-email-chips label="To" [(emails)]="to" />
               @if (showCopies()) {
                 <hs-email-chips label="Cc" [(emails)]="cc" />
@@ -115,6 +126,7 @@ export interface UploadRequestDialogData {
     .ingredients mat-checkbox { min-height: var(--touch-target); display: flex; align-items: center; padding-inline-end: var(--space-3);
       border: 1px solid var(--color-border); border-radius: var(--radius-box); background: var(--color-surface); }
     .ingredients mat-checkbox.mat-mdc-checkbox-checked { border-color: var(--color-primary); background: var(--color-primary-soft); }
+    .ask { min-height: var(--touch-target); display: flex; align-items: center; }
     .field-label { font-weight: var(--weight-semibold); }
     .copies { justify-self: start; margin-bottom: var(--space-2); }
     .btn { min-height: var(--touch-target); }
@@ -141,6 +153,11 @@ export class UploadRequestDialog {
   /** 19 Nov 2026 (Bilal): the certificate type the request asks for. */
   protected readonly certificateType = signal<CertificateType>('halal');
   protected readonly certificateTypes = CERTIFICATE_TYPES;
+  /** 25 Dec 2026: all questions are ticked once the customer turns them on. */
+  protected readonly allQuestions = HALAL_QUESTIONS;
+  protected readonly askQuestions = signal(false);
+  protected readonly questions = signal<ReadonlySet<HalalQuestionKey>>(new Set(HALAL_QUESTIONS.map((q) => q.key)));
+  protected readonly questionKeys = computed(() => (this.askQuestions() ? HALAL_QUESTIONS.map((q) => q.key).filter((key) => this.questions().has(key)) : []));
   protected readonly subject = signal('');
   protected readonly message = signal('');
   protected readonly template = signal<EmailTemplate | null>(null);
@@ -150,6 +167,9 @@ export class UploadRequestDialog {
   protected readonly sent = signal<SentUploadRequest | null>(null);
   /** Whether the user asked for the email (to tell a failed email apart from "not emailed"). */
   protected readonly emailWanted = signal(false);
+
+  private readonly injector = inject(Injector);
+  private readonly errorBox = viewChild<ElementRef<HTMLElement>>('errorBox');
 
   constructor() {
     void this.loadTemplate();
@@ -180,6 +200,23 @@ export class UploadRequestDialog {
     this.formError.set(null);
   }
 
+  protected toggleQuestion(key: HalalQuestionKey, checked: boolean): void {
+    const next = new Set(this.questions());
+    if (checked) {
+      next.add(key);
+    } else {
+      next.delete(key);
+    }
+    this.questions.set(next);
+    this.formError.set(null);
+  }
+
+  /** The error sits above the form and the buttons below it: bring it into view, or on a phone nothing seems to happen. */
+  private showError(message: string): void {
+    this.formError.set(message);
+    afterNextRender(() => this.errorBox()?.nativeElement.scrollIntoView?.({ block: 'center' }), { injector: this.injector });
+  }
+
   /** Why the email cannot go yet, or null. */
   private emailProblem(): string | null {
     const count = this.to().length + this.cc().length + this.bcc().length;
@@ -193,12 +230,16 @@ export class UploadRequestDialog {
   protected async submit(sendEmail: boolean): Promise<void> {
     if (this.busy()) return;
     if (this.ingredientIds().length === 0) {
-      this.formError.set('Choose at least one ingredient.');
+      this.showError('Choose at least one ingredient.');
+      return;
+    }
+    if (this.askQuestions() && this.questionKeys().length === 0) {
+      this.showError('Choose at least one question, or turn the questions off.');
       return;
     }
     const problem = sendEmail ? this.emailProblem() : null;
     if (problem) {
-      this.formError.set(problem);
+      this.showError(problem);
       return;
     }
     this.busy.set(true);
@@ -208,6 +249,7 @@ export class UploadRequestDialog {
       const sent = await firstValueFrom(this.api.send(this.data.supplier.id, {
         ingredient_ids: this.ingredientIds(),
         certificate_type: this.certificateType(),
+        ...(this.questionKeys().length > 0 ? { question_keys: this.questionKeys() } : {}),
         note: null,
         send_email: sendEmail,
         ...(sendEmail ? { email: { to: this.to(), cc: this.cc(), bcc: this.bcc(), subject: this.subject().trim(), message: this.message() } } : {}),
@@ -215,7 +257,7 @@ export class UploadRequestDialog {
       this.sent.set(sent);
       this.snackBar.open(sendEmail ? 'Email sent.' : 'Upload link created.', 'Close', { duration: 4000 });
     } catch (error) {
-      this.formError.set(errorMessage(error, 'The request could not be sent. Please try again.'));
+      this.showError(errorMessage(error, 'The request could not be sent. Please try again.'));
     } finally {
       this.busy.set(false);
     }

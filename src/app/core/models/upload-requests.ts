@@ -1,6 +1,7 @@
 import { CertificateType } from './certificates';
 import { NamedRef } from './catalogue';
 import { EmailDraftInput } from './email-templates';
+import { HalalQuestionKey } from './questionnaires';
 
 /** Mirrors App\Http\Resources\UploadRequestResource. */
 export type UploadRequestStatus = 'open' | 'closed' | 'expired';
@@ -39,6 +40,8 @@ export interface SendUploadRequestInput {
   readonly ingredient_ids: readonly number[];
   /** 19 Nov 2026: what the request asks for; halal when left out. */
   readonly certificate_type?: CertificateType;
+  /** 25 Dec 2026: halal questions the supplier answers on the same page; none when left out. */
+  readonly question_keys?: readonly HalalQuestionKey[];
   readonly note: string | null;
   readonly send_email: boolean;
   /** 12 Nov 2026: the "Send email" dialog; without it the saved template goes to the supplier's address. */

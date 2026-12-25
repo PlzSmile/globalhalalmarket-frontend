@@ -24,7 +24,7 @@ const REQUESTS: UploadRequestItem[] = [
 ];
 
 function setup(api: Record<string, unknown> = {}, uploadsOverrides: Record<string, unknown> = {}) {
-  const uploads = { list: vi.fn(() => of(REQUESTS)), cancel: vi.fn(() => of(undefined)), link: vi.fn(() => of('https://globalhalalmarket.test/upload/abc')), ...uploadsOverrides };
+  const uploads = { list: vi.fn(() => of(REQUESTS)), questionnaires: vi.fn(() => of([])), cancel: vi.fn(() => of(undefined)), link: vi.fn(() => of('https://globalhalalmarket.test/upload/abc')), ...uploadsOverrides };
   const clipboard = { copy: vi.fn(() => true) };
   const suppliers = { get: vi.fn(() => of(ACME)), linkIngredient: vi.fn(() => of(ACME)), unlinkIngredient: vi.fn(() => of(undefined)), remove: vi.fn(() => of(undefined)), ...api };
   const snackBar = { open: vi.fn() };
@@ -54,6 +54,17 @@ describe('SupplierDetailPage', () => {
     expect(el.querySelector('h1')?.textContent).toContain('Acme Gelatin');
     expect((el.querySelector('[data-test="mailto"]') as HTMLAnchorElement).getAttribute('href')).toBe('mailto:q%40acme.test');
     expect(el.textContent).toContain('Gelatin');
+  });
+
+  it('shows the halal questions card only when questions were sent (25 Dec 2026)', async () => {
+    const none = setup();
+    await settle(none.fixture);
+    expect(none.uploads.questionnaires).toHaveBeenCalledWith(5);
+    expect(none.el.querySelector('[data-test="supplier-questions"]')).toBeNull();
+    TestBed.resetTestingModule();
+    const some = setup({}, { questionnaires: vi.fn(() => of([{ id: 1, status: 'waiting', asked_at: '2027-01-01T10:00:00Z', answered_at: null, questions: [] }])) });
+    await settle(some.fixture);
+    expect(some.el.querySelector('[data-test="supplier-questions"]')?.textContent).toContain('Waiting for the supplier');
   });
 
   it('links and unlinks ingredients', async () => {

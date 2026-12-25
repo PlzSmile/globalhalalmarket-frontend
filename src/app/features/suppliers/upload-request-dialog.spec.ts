@@ -87,6 +87,42 @@ describe('UploadRequestDialog (Send email)', () => {
     expect(send).toHaveBeenCalledWith(5, expect.objectContaining({ certificate_type: 'brcgs' }));
   });
 
+  it('scrolls an error into view each time: on a phone it is above the buttons (25 Dec 2026)', async () => {
+    const { fixture, dialog, el } = setup();
+    await settle(fixture);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    dialog['selected'].set(new Set());
+    await dialog['submit'](true);
+    await settle(fixture);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toBe(el.querySelector('[data-test="form-error"]'));
+    await dialog['submit'](true); // the same error again
+    await settle(fixture);
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks halal questions only when turned on, all ticked at first (25 Dec 2026)', async () => {
+    const { fixture, dialog, send, preview, el } = setup();
+    await settle(fixture);
+    expect(el.querySelector('[data-test="questions"]')).toBeNull();
+    dialog['askQuestions'].set(true);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-test="questions"] mat-checkbox')).toHaveLength(8);
+    await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50));
+    expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ with_questions: true }));
+
+    for (const { key } of dialog['allQuestions']) dialog['toggleQuestion'](key, false);
+    await dialog['submit'](true);
+    expect(send).not.toHaveBeenCalled();
+    expect(dialog['formError']()).toBe('Choose at least one question, or turn the questions off.');
+
+    dialog['toggleQuestion']('traceable', true);
+    dialog['toggleQuestion']('dedicated_line', true);
+    await dialog['submit'](true);
+    expect(send).toHaveBeenCalledWith(5, expect.objectContaining({ question_keys: ['dedicated_line', 'traceable'] }));
+  });
+
   it('creates the link only, without an email', async () => {
     const send = vi.fn(() => of({ ...SENT, emailed_to_saved_address: false, email: { status: 'not_sent' as const, to: null, at: null } }));
     const { fixture, dialog, el } = setup({ ...ACME, contact_email: null }, send);

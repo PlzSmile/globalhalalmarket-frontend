@@ -20,6 +20,8 @@ export interface EmailPreviewInput {
   readonly ingredient_ids?: readonly number[];
   /** 19 Nov 2026: fills [Certificate Type] ("halal", "BRCGS Food Safety"…). */
   readonly certificate_type?: string;
+  /** 25 Dec 2026: the link also asks halal questions (one more line in the email). */
+  readonly with_questions?: boolean;
 }
 
 export interface EmailPreview {

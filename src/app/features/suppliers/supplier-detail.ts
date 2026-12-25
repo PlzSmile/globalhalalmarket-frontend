@@ -20,6 +20,8 @@ import { LinkPicker } from '../../shared/ui/link-picker';
 import { UploadRequestsApi } from '../../core/api/upload-requests-api';
 import { CLOSED_REASON_TEXT, UploadRequestItem } from '../../core/models/upload-requests';
 import { CertificateDialog, CertificateDialogData } from '../certificates/certificate-dialog';
+import { SupplierQuestionnaire } from '../../core/models/questionnaires';
+import { SupplierQuestionsCard } from './supplier-questions-card';
 import { UploadRequestDialog, UploadRequestDialogData } from './upload-request-dialog';
 import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from './supplier-dialog';
 
@@ -29,7 +31,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
 
 @Component({
   selector: 'hs-supplier-detail',
-  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, CertificateStatusBadge],
+  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, CertificateStatusBadge, SupplierQuestionsCard],
   template: `
     <a routerLink="/suppliers" class="back">← All suppliers</a>
     @let s = state();
@@ -166,6 +168,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           }
         </mat-card-content>
       </mat-card>
+      @if (questionnaires().length) { <hs-supplier-questions-card [questionnaires]="questionnaires()" /> }
       </div>
     }
   `,
@@ -226,6 +229,8 @@ export class SupplierDetailPage implements OnInit {
   private readonly uploads = inject(UploadRequestsApi);
   private readonly clipboard = inject(Clipboard);
   protected readonly requests = signal<readonly UploadRequestItem[]>([]);
+  /** 25 Dec 2026: halal questions sent with upload links, newest first. */
+  protected readonly questionnaires = signal<readonly SupplierQuestionnaire[]>([]);
   protected readonly reasonText = CLOSED_REASON_TEXT;
   protected readonly searchIngredients = (text: string): Observable<readonly NamedRef[]> => this.ingredients.search(text);
 
@@ -317,6 +322,11 @@ export class SupplierDetailPage implements OnInit {
       this.requests.set(await firstValueFrom(this.uploads.list(this.supplierId)));
     } catch {
       this.requests.set([]);
+    }
+    try {
+      this.questionnaires.set(await firstValueFrom(this.uploads.questionnaires(this.supplierId)));
+    } catch {
+      // Keep the answers already on screen (a live refresh without a connection).
     }
   }
 
