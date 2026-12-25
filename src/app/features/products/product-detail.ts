@@ -28,7 +28,7 @@ import { ComplianceHistory } from '../compliance/compliance-history';
 import { CertificateDetail } from '../../core/models/certificates';
 import { CertificateDialog, CertificateDialogData } from '../certificates/certificate-dialog';
 import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from '../suppliers/supplier-dialog';
-import { UploadRequestDialog, UploadRequestDialogData } from '../suppliers/upload-request-dialog';
+import { UPLOAD_REQUEST_DIALOG_SIZE, UploadRequestDialog, UploadRequestDialogData } from '../suppliers/upload-request-dialog';
 import { ProductDialog, ProductDialogData } from './product-dialog';
 import { ShareDialog, ShareDialogData } from './share-dialog';
 import { ShipmentDialog, ShipmentDialogData } from './shipment-dialog';
@@ -275,7 +275,7 @@ export class ProductDetailPage implements OnInit {
     await this.run(async () => {
       const [detail, requests] = await Promise.all([firstValueFrom(this.suppliers.get(supplier.id)), firstValueFrom(this.uploads.list(supplier.id))]);
       const data: UploadRequestDialogData = { supplier: detail, hasOpenLink: requests.some((r) => r.status === 'open') };
-      this.dialog.open(UploadRequestDialog, { data, autoFocus: false, width: '1400px', maxWidth: 'calc(100vw - 32px)', height: 'calc(100dvh - 32px)', maxHeight: 'calc(100dvh - 32px)' });
+      this.dialog.open(UploadRequestDialog, { data, ...UPLOAD_REQUEST_DIALOG_SIZE });
     }, 'The request could not be opened. Please try again.');
   }
 

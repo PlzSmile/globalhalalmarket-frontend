@@ -49,7 +49,7 @@ export function trialDaysLeft(endsOn: string, now: Date): number {
   `,
   styles: `
     .access-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4);
-      margin-bottom: var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-surface-muted); }
+      margin-bottom: var(--space-4); border-radius: var(--radius-card); border: 1px solid var(--color-border-strong); background: var(--color-surface-muted); }
     .access-banner--warning { border-color: var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-fg); }
     .access-banner--danger { border-color: var(--color-danger-border); background: var(--color-danger-bg); color: var(--color-danger-fg); }
     .access-banner__text { margin: 0; flex: 1 1 16rem; }

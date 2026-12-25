@@ -3,8 +3,9 @@ import { firstValueFrom } from 'rxjs';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -13,19 +14,27 @@ import { UploadRequestsApi } from '../../core/api/upload-requests-api';
 import { SupplierDetail } from '../../core/models/catalogue';
 import { CERTIFICATE_TYPES, CertificateType } from '../../core/models/certificates';
 import { EmailTemplate, MAX_RECIPIENTS } from '../../core/models/email-templates';
-import { HALAL_QUESTIONS, HalalQuestionKey } from '../../core/models/questionnaires';
+import { HalalQuestionLists, MAX_ASKED_QUESTIONS, QuestionDraft } from '../../core/models/questionnaires';
 import { SentUploadRequest } from '../../core/models/upload-requests';
 import { errorMessage } from '../../shared/forms/error-message';
 import { ukDateTime } from '../../shared/format/uk-date';
 import { EmailChips } from '../../shared/ui/email-chips';
 import { EmailComposer } from '../../shared/ui/email-composer';
 import { SecurityBadge } from '../../shared/ui/security-badge';
+import { QuestionEditor } from './question-editor';
 
 export interface UploadRequestDialogData {
   readonly supplier: SupplierDetail;
   /** The supplier already has an open link (sending a new one replaces it). */
   readonly hasOpenLink?: boolean;
+  /** Ticked at first (e.g. only the missing ones); all when left out. */
+  readonly ingredientIds?: readonly number[];
 }
+
+/** As tall as it needs, up to the window: then only the middle scrolls. */
+export const UPLOAD_REQUEST_DIALOG_SIZE = { autoFocus: false, width: '1400px', maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100dvh - 32px)' } as const;
+
+const SENT_WIDTH = '440px';
 
 /**
  * "Send email" for a certificate request (12 Nov 2026, Bilal: like Xero). The customer picks the ingredients, the
@@ -35,36 +44,37 @@ export interface UploadRequestDialogData {
  */
 @Component({
   selector: 'hs-upload-request-dialog',
-  imports: [MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, EmailChips, EmailComposer, SecurityBadge],
+  imports: [MatButtonModule, MatCheckboxModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, EmailChips, EmailComposer, QuestionEditor, SecurityBadge],
   template: `
-    <h2 mat-dialog-title>{{ sent() ? 'Request sent' : 'Send email' }}</h2>
     @if (sent(); as s) {
-      <mat-dialog-content class="fields">
+      <!-- 25 Dec 2026 (Bilal): a small card, not the big Send email window -->
+      @let failed = emailWanted() && s.email.status !== 'sent';
+      <mat-dialog-content class="done">
+        <span class="done__icon" [class.done__icon--warning]="failed" aria-hidden="true"><mat-icon [svgIcon]="failed ? 'alert' : 'check'" /></span>
+        <h2 class="done__title">{{ failed ? 'Email not sent' : s.email.status === 'sent' ? 'Request sent' : 'Upload link ready' }}</h2>
         @if (s.email.status === 'sent') {
-          <p data-test="sent-to">Emailed to <strong>{{ s.email.to }}</strong> at {{ time(s.email.at) }}. If it has not arrived in a few minutes, ask the supplier to check their spam folder, or copy the link below.</p>
-        } @else if (emailWanted()) {
-          <p class="notice notice--warning" role="alert">The email could not be sent. Copy the link and send it yourself.</p>
+          <p class="done__text" data-test="sent-to">Emailed to <strong>{{ s.email.to }}</strong><br />{{ time(s.email.at) }}</p>
+        } @else if (failed) {
+          <p class="done__text" role="alert">The email could not be sent. Copy the link and send it yourself.</p>
         } @else {
-          <p>Not emailed.</p>
+          <p class="done__text">Not emailed. Copy the link and send it to the supplier.</p>
         }
-        <p class="notice notice--warning">Anyone with this link can upload certificates for this supplier until it closes. Share it only with the supplier.</p>
-        <mat-form-field appearance="outline">
-          <mat-label>Upload link</mat-label>
-          <input matInput [value]="s.link" readonly data-test="link" (focus)="$any($event.target).select()" />
-        </mat-form-field>
-        <button mat-stroked-button type="button" class="btn" (click)="copy()" data-test="copy">Copy link</button>
+        <div class="done__link">
+          <input class="done__input" [value]="s.link" readonly aria-label="Upload link" data-test="link" (focus)="$any($event.target).select()" />
+          <button mat-stroked-button type="button" (click)="copy()" data-test="copy">Copy link</button>
+        </div>
+        <p class="done__note">Anyone with this link can upload for this supplier. Share it only with them.@if (s.email.status === 'sent') { If the email does not arrive, ask them to check spam.}</p>
+        <button mat-flat-button type="button" class="done__close" [mat-dialog-close]="true" cdkFocusInitial>Done</button>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-flat-button type="button" class="btn" [mat-dialog-close]="true">Done</button>
-      </mat-dialog-actions>
     } @else {
+      <h2 mat-dialog-title>Send email</h2>
       <form class="send-form" (submit)="$event.preventDefault(); submit(true)" novalidate>
         <mat-dialog-content class="send">
           @if (formError(); as message) { <p class="notice notice--error" role="alert" #errorBox data-test="form-error">{{ message }}</p> }
           @if (data.hasOpenLink) { <p class="notice notice--info" data-test="replaces">Sending a new link stops the open link for this supplier.</p> }
           @if (template(); as t) {
             <hs-email-composer kind="upload_request" [placeholders]="t.placeholders" [supplierId]="data.supplier.id" [ingredientIds]="ingredientIds()"
-              [certificateType]="certificateType()" [withQuestions]="questionKeys().length > 0" [(subject)]="subject" [(message)]="message">
+              [certificateType]="certificateType()" [withQuestions]="askedCount() > 0" [(subject)]="subject" [(message)]="message">
               <!-- 19 Nov 2026 (Bilal): ask for one certificate type, as in the manual; halal by default. -->
               <mat-form-field appearance="outline" class="type-field">
                 <mat-label>Certificate type</mat-label>
@@ -80,14 +90,13 @@ export interface UploadRequestDialogData {
                 }
               </fieldset>
               <!-- 25 Dec 2026: halal questions, answered on the same page as the upload. Off unless the customer wants them. -->
-              <mat-checkbox class="ask" [checked]="askQuestions()" (change)="askQuestions.set($event.checked)" data-test="ask-questions">Also ask halal questions</mat-checkbox>
+              <mat-checkbox class="ask" [checked]="askQuestions()" (change)="toggleQuestions($event.checked)" data-test="ask-questions">Also ask halal questions</mat-checkbox>
               @if (askQuestions()) {
-                <fieldset class="ingredients" data-test="questions">
-                  <legend class="field-label">Questions for the supplier</legend>
-                  @for (question of allQuestions; track question.key) {
-                    <mat-checkbox [checked]="questions().has(question.key)" (change)="toggleQuestion(question.key, $event.checked)">{{ question.label }}</mat-checkbox>
-                  }
-                </fieldset>
+                @if (lists(); as l) {
+                  <hs-question-editor [(questions)]="questions" [standard]="l.standard" />
+                } @else {
+                  <p class="muted" role="status">{{ questionsError() ? 'Your questions could not be loaded. Turn this off and on to try again.' : 'Loading your questions…' }}</p>
+                }
               }
               <hs-email-chips label="To" [(emails)]="to" />
               @if (showCopies()) {
@@ -112,12 +121,25 @@ export interface UploadRequestDialogData {
     }
   `,
   styles: `
-    .fields { display: grid; gap: var(--space-3); min-width: min(100%, var(--container-form)); }
-    .fields mat-form-field { width: 100%; }
-    /* 13 Nov 2026 (Bilal): a tall dialog with one scroll; the preview fills the height and stays in view. */
-    .send-form { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-    .send.mat-mdc-dialog-content { display: grid; gap: var(--space-3); flex: 1 1 auto; max-height: none; min-height: 0; overflow: auto; }
-    @media (min-width: 1200px) { .send hs-email-composer { --composer-frame-height: calc(100dvh - 300px); } }
+    /* 13 Nov and 25 Dec 2026 (Bilal): one scroll only (the middle part), no empty space under the buttons. */
+    :host { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); }
+    @media (max-width: 767px) { :host { max-height: 92dvh; } }
+    .send-form { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+    .send.mat-mdc-dialog-content { position: relative; display: grid; gap: var(--space-3); flex: 0 1 auto; max-height: none; min-height: 0; overflow: hidden auto; }
+    .done.mat-mdc-dialog-content { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-5) var(--space-5); text-align: center; }
+    .done > * { margin: 0; }
+    .done__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--color-success-bg); color: var(--color-success-fg); }
+    .done__icon--warning { background: var(--color-warning-bg); color: var(--color-warning-fg); }
+    .done__icon mat-icon { width: 30px; height: 30px; }
+    .done__title { font-size: var(--text-xl); }
+    .done__text { overflow-wrap: anywhere; }
+    .done__link { display: flex; align-items: center; gap: var(--space-2); width: 100%; }
+    .done__input { flex: 1; min-width: 0; height: var(--touch-target); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-box);
+      background: var(--color-surface-muted); color: var(--color-text-muted); font: inherit; font-size: var(--text-sm); text-overflow: ellipsis; }
+    @media (max-width: 767px) { .done__input { font-size: var(--text-base); } }
+    .done__link button { flex: none; }
+    .done__note { font-size: var(--text-sm); color: var(--color-text-muted); }
+    .done__close { min-width: 120px; }
     .type-field { width: 100%; }
     /* Ingredients side by side, wrapping onto the next line when they do not fit. */
     .ingredients { border: 0; margin: 0 0 var(--space-2); padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -144,7 +166,7 @@ export class UploadRequestDialog {
   private readonly snackBar = inject(MatSnackBar);
   private readonly clipboard = inject(Clipboard);
 
-  protected readonly selected = signal<ReadonlySet<number>>(new Set(this.data.supplier.ingredients.map((i) => i.id)));
+  protected readonly selected = signal<ReadonlySet<number>>(new Set(this.data.supplier.ingredients.map((i) => i.id).filter((id) => this.data.ingredientIds?.includes(id) ?? true)));
   protected readonly ingredientIds = computed(() => this.data.supplier.ingredients.map((i) => i.id).filter((id) => this.selected().has(id)));
   protected readonly to = signal<readonly string[]>(this.data.supplier.contact_email ? [this.data.supplier.contact_email.toLowerCase()] : []);
   protected readonly cc = signal<readonly string[]>([]);
@@ -153,11 +175,12 @@ export class UploadRequestDialog {
   /** 19 Nov 2026 (Bilal): the certificate type the request asks for. */
   protected readonly certificateType = signal<CertificateType>('halal');
   protected readonly certificateTypes = CERTIFICATE_TYPES;
-  /** 25 Dec 2026: all questions are ticked once the customer turns them on. */
-  protected readonly allQuestions = HALAL_QUESTIONS;
+  /** 25 Dec 2026: the company's own list, loaded when the customer turns the questions on. */
   protected readonly askQuestions = signal(false);
-  protected readonly questions = signal<ReadonlySet<HalalQuestionKey>>(new Set(HALAL_QUESTIONS.map((q) => q.key)));
-  protected readonly questionKeys = computed(() => (this.askQuestions() ? HALAL_QUESTIONS.map((q) => q.key).filter((key) => this.questions().has(key)) : []));
+  protected readonly lists = signal<HalalQuestionLists | null>(null);
+  protected readonly questions = signal<readonly QuestionDraft[]>([]);
+  protected readonly questionsError = signal(false);
+  protected readonly askedCount = computed(() => (this.askQuestions() ? this.questions().filter((q) => q.ask).length : 0));
   protected readonly subject = signal('');
   protected readonly message = signal('');
   protected readonly template = signal<EmailTemplate | null>(null);
@@ -168,6 +191,7 @@ export class UploadRequestDialog {
   /** Whether the user asked for the email (to tell a failed email apart from "not emailed"). */
   protected readonly emailWanted = signal(false);
 
+  private readonly dialogRef = inject<MatDialogRef<UploadRequestDialog>>(MatDialogRef);
   private readonly injector = inject(Injector);
   private readonly errorBox = viewChild<ElementRef<HTMLElement>>('errorBox');
 
@@ -200,15 +224,18 @@ export class UploadRequestDialog {
     this.formError.set(null);
   }
 
-  protected toggleQuestion(key: HalalQuestionKey, checked: boolean): void {
-    const next = new Set(this.questions());
-    if (checked) {
-      next.add(key);
-    } else {
-      next.delete(key);
-    }
-    this.questions.set(next);
+  protected async toggleQuestions(on: boolean): Promise<void> {
+    this.askQuestions.set(on);
     this.formError.set(null);
+    if (!on || this.lists()) return;
+    this.questionsError.set(false);
+    try {
+      const lists = await firstValueFrom(this.api.halalQuestions());
+      this.questions.set(lists.questions);
+      this.lists.set(lists);
+    } catch {
+      this.questionsError.set(true);
+    }
   }
 
   /** The error sits above the form and the buttons below it: bring it into view, or on a phone nothing seems to happen. */
@@ -227,14 +254,22 @@ export class UploadRequestDialog {
     return null;
   }
 
+  private questionProblem(): string | null {
+    if (!this.askQuestions()) return null;
+    if (this.askedCount() === 0) return 'Choose at least one question, or turn the questions off.';
+    if (this.askedCount() > MAX_ASKED_QUESTIONS) return `Ask at most ${MAX_ASKED_QUESTIONS} questions at once.`;
+    return this.questions().some((q) => q.text.trim() === '') ? 'Write the question, or remove it.' : null;
+  }
+
   protected async submit(sendEmail: boolean): Promise<void> {
     if (this.busy()) return;
     if (this.ingredientIds().length === 0) {
       this.showError('Choose at least one ingredient.');
       return;
     }
-    if (this.askQuestions() && this.questionKeys().length === 0) {
-      this.showError('Choose at least one question, or turn the questions off.');
+    const questionProblem = this.questionProblem();
+    if (questionProblem) {
+      this.showError(questionProblem);
       return;
     }
     const problem = sendEmail ? this.emailProblem() : null;
@@ -249,13 +284,13 @@ export class UploadRequestDialog {
       const sent = await firstValueFrom(this.api.send(this.data.supplier.id, {
         ingredient_ids: this.ingredientIds(),
         certificate_type: this.certificateType(),
-        ...(this.questionKeys().length > 0 ? { question_keys: this.questionKeys() } : {}),
+        ...(this.askQuestions() ? { questions: this.questions() } : {}),
         note: null,
         send_email: sendEmail,
         ...(sendEmail ? { email: { to: this.to(), cc: this.cc(), bcc: this.bcc(), subject: this.subject().trim(), message: this.message() } } : {}),
       }));
       this.sent.set(sent);
-      this.snackBar.open(sendEmail ? 'Email sent.' : 'Upload link created.', 'Close', { duration: 4000 });
+      this.dialogRef.updateSize(SENT_WIDTH);
     } catch (error) {
       this.showError(errorMessage(error, 'The request could not be sent. Please try again.'));
     } finally {

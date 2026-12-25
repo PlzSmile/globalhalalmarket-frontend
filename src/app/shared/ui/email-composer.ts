@@ -57,8 +57,9 @@ export function zoomed(html: string, zoom = PREVIEW_ZOOM): string {
         <p class="composer__preview-title">Preview</p>
         @if (previewSubject(); as s) { <p class="composer__preview-subject"><strong>{{ s }}</strong></p> }
         @if (previewHtml(); as html) {
-          <!-- sandbox with no permissions: the email's HTML is shown, nothing in it can run or navigate -->
-          <iframe class="composer__frame" sandbox="" [srcdoc]="html" title="Email preview" data-test="preview"></iframe>
+          <!-- sandbox without scripts, forms, pop-ups or navigation. allow-same-origin only lets us read the email's height, so the
+               frame shows all of it without its own scrollbar (25 Dec 2026). -->
+          <iframe #frame class="composer__frame" sandbox="allow-same-origin" [srcdoc]="html" [style.height.px]="frameHeight()" (load)="fit(frame)" title="Email preview" data-test="preview"></iframe>
         } @else {
           <p class="composer__preview-empty">{{ previewError() ?? 'Loading the preview…' }}</p>
         }
@@ -80,9 +81,8 @@ export function zoomed(html: string, zoom = PREVIEW_ZOOM): string {
     .composer__preview-title { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text-muted); }
     .composer__preview-subject { margin: 0; }
     .composer__preview-empty { margin: 0; color: var(--color-text-muted); }
-    .composer__frame { width: 100%; height: var(--composer-frame-height, 34rem); border: 1px solid var(--color-border); border-radius: var(--radius-box); background: var(--color-surface); }
-    @media (min-width: 1200px) { .composer { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-    @media (max-width: 767px) { .composer__frame { height: 28rem; } }
+    .composer__frame { width: 100%; height: 34rem; border: 1px solid var(--color-border); border-radius: var(--radius-box); background: var(--color-surface); }
+    @media (min-width: 1200px) { .composer { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .composer__preview { align-self: start; } }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -106,6 +106,7 @@ export class EmailComposer {
   protected readonly previewHtml = signal<SafeHtml | null>(null);
   protected readonly previewSubject = signal<string | null>(null);
   protected readonly previewError = signal<string | null>(null);
+  protected readonly frameHeight = signal<number | null>(null);
   /** The field a placeholder goes into: the last one that had the focus. */
   protected target: 'subject' | 'message' = 'message';
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -118,6 +119,11 @@ export class EmailComposer {
       clearTimeout(this.timer);
       this.timer = setTimeout(() => void this.refresh(input), PREVIEW_DELAY_MS);
     });
+  }
+
+  protected fit(frame: HTMLIFrameElement): void {
+    const height = Math.ceil(frame.contentDocument?.documentElement?.getBoundingClientRect().height ?? 0);
+    if (height > 0) this.frameHeight.set(height + 2); // the frame's own border
   }
 
   /** Puts [Name] where the cursor is in the subject or message (at the end when the field never had the focus). */

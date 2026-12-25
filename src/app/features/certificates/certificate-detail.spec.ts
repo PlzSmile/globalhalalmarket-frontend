@@ -145,7 +145,8 @@ describe('CertificateDetailPage', () => {
   it('says when the supplier uploaded the certificate through a link', async () => {
     const { fixture, el } = setup({ get: vi.fn(() => of({ ...CERT, from_upload_link: true, created_at: '2026-09-29T09:00:00+00:00' })) });
     await settle(fixture);
-    expect(el.querySelector('[data-test="from-link"]')?.textContent).toContain('Uploaded by the supplier through an upload link on 29 Sep 2026');
+    expect(el.querySelector('[data-test="from-link"]')?.textContent).toContain('Uploaded by the supplier through an upload link');
+    expect(el.querySelector('[data-test="added"]')?.textContent).toContain('29 Sep 2026, sent by the supplier');
   });
   it('shows the virus check progress, re-checks by itself and offers the download once the file is clean', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });

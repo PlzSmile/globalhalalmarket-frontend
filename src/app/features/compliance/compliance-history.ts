@@ -94,7 +94,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
     .panel-title { font-size: var(--text-lg); margin: 0; }
     .on-date { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
     .btn { min-height: var(--touch-target); }
-    .on-result { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+    .on-result { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-card); }
     .on-result__title { font-size: var(--text-base); margin: 0; }
     .entries { list-style: none; margin: 0; padding: 0; display: grid; }
     .entry { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-top: 1px solid var(--color-border); }

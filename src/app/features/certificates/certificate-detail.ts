@@ -118,6 +118,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
             <dt>Type</dt><dd data-test="type">{{ c.type_label ?? 'Halal' }}</dd>
             <dt>Supplier</dt><dd><a [routerLink]="['/suppliers', c.supplier.id]">{{ c.supplier.name }}</a></dd>
             @if (c.certificate_number) { <dt>Certificate number</dt><dd class="mono">{{ c.certificate_number }}</dd> } <!-- no empty row (Bilal, 16 Dec 2026) -->
+            @if (c.created_at) { <dt>Added</dt><dd data-test="added">{{ date(c.created_at) }}{{ c.from_upload_link ? ', sent by the supplier' : '' }}</dd> }
             <dt>Issued</dt><dd>{{ c.issued_on ? date(c.issued_on) : '—' }}</dd>
             <dt>Expires</dt>
             <dd>{{ date(c.expires_on) }} @if (expiry(c.expires_on).text; as note) { <span [class]="'note note--' + expiry(c.expires_on).tone">{{ note }}</span> }</dd>
@@ -125,7 +126,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
             <dt>Covers</dt><dd>{{ c.ingredients.length ? ingredientNames(c) : (c.type && c.type !== 'halal' ? 'No ingredients chosen (optional for this type)' : 'Covers no ingredients — edit to choose them') }}</dd>
             <dt>File</dt><dd>{{ c.file.original_name }} · {{ size(c.file.size) }}</dd>
             @if (c.from_upload_link) {
-              <dt>Source</dt><dd data-test="from-link">Uploaded by the supplier through an upload link on {{ date(c.created_at) }}</dd>
+              <dt>Source</dt><dd data-test="from-link">Uploaded by the supplier through an upload link</dd>
             }
             @if (c.reviewed_by) { <dt>Reviewed</dt><dd>{{ c.reviewed_by.name }}{{ c.reviewed_at ? ', ' + date(c.reviewed_at) : '' }}</dd> }
             @if (c.rejection_reason) { <dt>Reason</dt><dd>{{ c.rejection_reason }}</dd> }

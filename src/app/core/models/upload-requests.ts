@@ -1,7 +1,7 @@
 import { CertificateType } from './certificates';
 import { NamedRef } from './catalogue';
 import { EmailDraftInput } from './email-templates';
-import { HalalQuestionKey } from './questionnaires';
+import { QuestionDraft } from './questionnaires';
 
 /** Mirrors App\Http\Resources\UploadRequestResource. */
 export type UploadRequestStatus = 'open' | 'closed' | 'expired';
@@ -15,11 +15,19 @@ export interface UploadRequestEmail {
   readonly at: string | null;
 }
 
+/** A requested ingredient and whether a certificate for it came with this link (25 Dec 2026). */
+export interface RequestedIngredient extends NamedRef { readonly received: boolean; }
+
+/** Known only once something was sent; a link closed as "all covered" misses nothing. */
+export function missingIngredients(ingredients: readonly RequestedIngredient[], closedReason: UploadClosedReason | null): readonly RequestedIngredient[] {
+  return closedReason === 'covered' || !ingredients.some((i) => i.received) ? [] : ingredients.filter((i) => !i.received);
+}
+
 export interface UploadRequestItem {
   readonly id: number;
   readonly status: UploadRequestStatus;
   readonly closed_reason: UploadClosedReason | null;
-  readonly ingredients: readonly NamedRef[];
+  readonly ingredients: readonly RequestedIngredient[];
   readonly note: string | null;
   readonly expires_at: string;
   readonly emailed_to_saved_address: boolean;
@@ -40,8 +48,8 @@ export interface SendUploadRequestInput {
   readonly ingredient_ids: readonly number[];
   /** 19 Nov 2026: what the request asks for; halal when left out. */
   readonly certificate_type?: CertificateType;
-  /** 25 Dec 2026: halal questions the supplier answers on the same page; none when left out. */
-  readonly question_keys?: readonly HalalQuestionKey[];
+  /** 25 Dec 2026: the company's list of halal questions; the ticked ones go to the supplier. None when left out. */
+  readonly questions?: readonly QuestionDraft[];
   readonly note: string | null;
   readonly send_email: boolean;
   /** 12 Nov 2026: the "Send email" dialog; without it the saved template goes to the supplier's address. */

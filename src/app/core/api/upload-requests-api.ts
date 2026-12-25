@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { ApiItem } from '../models/auth';
-import { SupplierQuestionnaire } from '../models/questionnaires';
+import { HalalQuestionLists, SupplierQuestionnaire } from '../models/questionnaires';
 import { SendUploadRequestInput, SentUploadRequest, UploadRequestItem } from '../models/upload-requests';
 
 @Injectable({ providedIn: 'root' })
@@ -20,6 +20,11 @@ export class UploadRequestsApi {
   /** The halal questions sent to this supplier and the answers, newest first (25 Dec 2026). */
   questionnaires(supplierId: number): Observable<readonly SupplierQuestionnaire[]> {
     return this.http.get<ApiItem<readonly SupplierQuestionnaire[]>>(`/api/v1/suppliers/${supplierId}/questionnaires`).pipe(map((r) => r.data));
+  }
+
+  /** The company's own halal questions for the Send email window (25 Dec 2026). */
+  halalQuestions(): Observable<HalalQuestionLists> {
+    return this.http.get<ApiItem<HalalQuestionLists>>('/api/v1/halal-questions').pipe(map((r) => r.data));
   }
 
   /** The link of an open request again (5 Nov 2026: "Copy link"). */

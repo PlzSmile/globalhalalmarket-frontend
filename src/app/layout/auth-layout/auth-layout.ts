@@ -9,8 +9,8 @@ import { AuthShowcase } from './auth-showcase';
 
 /**
  * Login, sign-up, password and invitation screens (redesigned 11 Nov 2026, refined 12 Nov, Bilal): the logo and the
- * form in a card on the left; on large screens a light panel on the right with the certifier network and the latest
- * official list changes. Phones and tablets get one column: the card, then a short strip with the live counts.
+ * form in a card on the left; on large screens a light panel on the right with the certifier network and a small
+ * tag per official list. Phones and tablets get one column: the card, then a short strip with the live counts.
  */
 @Component({
   selector: 'hs-auth-layout',
@@ -40,8 +40,8 @@ import { AuthShowcase } from './auth-showcase';
     .auth__form-side { --auth-width: 25rem; display: grid; align-content: start; justify-items: center; gap: var(--space-4);
       padding: var(--space-4) var(--gutter) var(--space-8); }
     .auth__top { width: min(100%, var(--auth-width)); display: flex; align-items: center; justify-content: space-between; }
-    .auth__card { box-sizing: border-box; width: min(100%, var(--auth-width)); background: var(--color-surface); border: 1px solid var(--color-border);
-      border-radius: var(--radius-lg); box-shadow: var(--shadow-md); padding: var(--space-5) var(--space-4); }
+    .auth__card { box-sizing: border-box; width: min(100%, var(--auth-width)); background: var(--color-surface); border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-card); padding: var(--space-5) var(--space-4); }
     .auth__strip { width: min(100%, var(--auth-width)); }
     .auth__panel { display: none; }
 

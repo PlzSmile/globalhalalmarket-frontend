@@ -182,11 +182,11 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
     .billing__toggle ::ng-deep .mat-button-toggle-button { min-height: var(--touch-target); }
     .billing__plans { display: grid; gap: var(--space-5) var(--space-3); margin-top: var(--space-5); grid-template-columns: 1fr; }
     @media (min-width: 768px) { .billing__plans { grid-template-columns: repeat(3, 1fr); } }
-    .billing__plan { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+    .billing__plan { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-card); }
     .billing__plan--current { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
     /* Pro is the plan we suggest (Bilal, 3 Nov 2026): a soft green card with a tag on its top edge. */
     .billing__plan { position: relative; }
-    .billing__plan--recommended { border-color: var(--color-primary); background: linear-gradient(180deg, var(--color-primary-soft), var(--color-surface) 45%); box-shadow: var(--shadow-card); }
+    .billing__plan--recommended { border-color: var(--color-primary); background: linear-gradient(180deg, var(--color-primary-soft), var(--color-surface) 45%); }
     .billing__ribbon { position: absolute; top: 0; right: var(--space-4); transform: translateY(-50%); display: inline-flex; align-items: center; gap: var(--space-1);
       padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--color-primary); color: var(--color-primary-contrast);
       font-size: var(--text-xs); font-weight: var(--weight-semibold); letter-spacing: 0.02em; box-shadow: 0 4px 10px -4px var(--color-primary); }

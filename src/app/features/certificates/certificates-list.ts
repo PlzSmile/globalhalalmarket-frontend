@@ -117,10 +117,18 @@ function fromParams(params: ParamMap): Query {
             <th mat-header-cell *matHeaderCellDef scope="col">Number</th>
             <td mat-cell *matCellDef="let c" data-label="Number"><span class="mono">{{ c.certificate_number ?? '—' }}</span></td>
           </ng-container>
+          <ng-container matColumnDef="added">
+            <th mat-header-cell *matHeaderCellDef scope="col">Added</th>
+            <td mat-cell *matCellDef="let c" data-label="Added" data-test="added"><span class="date">{{ date(c.created_at) || '—' }}</span></td>
+          </ng-container>
+          <ng-container matColumnDef="issued">
+            <th mat-header-cell *matHeaderCellDef scope="col">Issued</th>
+            <td mat-cell *matCellDef="let c" data-label="Issued"><span class="date">{{ date(c.issued_on) || '—' }}</span></td>
+          </ng-container>
           <ng-container matColumnDef="expires">
             <th mat-header-cell *matHeaderCellDef scope="col">Expires</th>
             <td mat-cell *matCellDef="let c" data-label="Expires">
-              {{ date(c.expires_on) }}
+              <span class="date">{{ date(c.expires_on) }}</span>
               @let note = expiry(c.expires_on);
               @if (note.text) { <span [class]="'note note--' + note.tone">{{ note.text }}</span> }
             </td>
@@ -152,7 +160,15 @@ function fromParams(params: ParamMap): Query {
     .reminders-pill--off .reminders-pill__dot { background: var(--color-text-subtle); }
     .table-card { overflow: hidden; }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
+    .date { white-space: nowrap; }
     .note { margin-inline-start: var(--space-2); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+    /* A tablet has no room for every date: the issue date is on the certificate itself. */
+    @media (min-width: 768px) and (max-width: 1199px) {
+      .mat-column-issued { display: none; }
+      .mat-mdc-cell, .mat-mdc-header-cell { padding-inline: var(--space-2); }
+      .note { display: block; margin-inline-start: 0; }
+    }
+    @media (max-width: 767px) { .hs-cell--primary { order: -1; } }
     .note--danger { color: var(--color-danger-fg); }
     .note--warning { color: var(--color-warning-fg); }
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
@@ -168,7 +184,7 @@ export class CertificatesList implements OnInit {
   /** null until known (or if it could not be loaded: then the pill is simply not shown). */
   protected readonly remindersOn = signal<boolean | null>(null);
 
-  protected readonly columns = ['body', 'supplier', 'number', 'expires', 'status'];
+  protected readonly columns = ['added', 'body', 'supplier', 'number', 'issued', 'expires', 'status'] // 25 Dec 2026 (Bilal): dates on every row;
   protected readonly filters: readonly { value: Filter; label: string }[] = [
     { value: 'all', label: 'All' }, { value: 'approved', label: 'Approved' }, { value: 'pending', label: 'Pending' },
     { value: 'rejected', label: 'Rejected' }, { value: 'expiring', label: 'Expired or expiring within 60 days' },

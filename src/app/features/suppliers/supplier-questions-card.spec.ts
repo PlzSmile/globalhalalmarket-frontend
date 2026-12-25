@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { SupplierQuestionnaire } from '../../core/models/questionnaires';
 import { SupplierQuestionsCard } from './supplier-questions-card';
 
@@ -6,11 +7,14 @@ const ANSWERED: SupplierQuestionnaire = { id: 1, status: 'answered', asked_at: '
   { key: 'dedicated_line', text: 'Is this production line used only for halal products?', answer: 'yes', comment: null },
   { key: 'cleaning_records', text: 'Do you keep written cleaning records?', answer: 'no', comment: 'We start in February' },
   { key: 'cleaned_between', text: 'If the line is shared, is it fully cleaned before each halal run?', answer: 'na', comment: null },
-] };
-const open = (status: 'waiting' | 'not_answered'): SupplierQuestionnaire => ({ id: 2, status, asked_at: '2027-02-01T10:00:00Z', answered_at: null, questions: [] });
+], requested_by: 'Aisha', ingredients: [{ id: 3, name: 'Chicken stock', received: true }, { id: 4, name: 'Chilli powder', received: false }],
+  certificates: [{ id: 50, name: 'Midlands Halal Board', status: 'pending', expires_on: '2027-03-12', created_at: '2027-01-04T10:00:00Z' }] };
+const open = (status: 'waiting' | 'not_answered'): SupplierQuestionnaire => ({ id: 2, status, asked_at: '2027-02-01T10:00:00Z', answered_at: null, questions: [], requested_by: null, ingredients: [], certificates: [] });
 
 function render(questionnaires: readonly SupplierQuestionnaire[]): HTMLElement {
+  TestBed.resetTestingModule().configureTestingModule({ providers: [provideRouter([])] });
   const fixture = TestBed.createComponent(SupplierQuestionsCard);
+  fixture.componentRef.setInput('supplierName', 'Acme Stocks');
   fixture.componentRef.setInput('questionnaires', questionnaires);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
@@ -18,7 +22,7 @@ function render(questionnaires: readonly SupplierQuestionnaire[]): HTMLElement {
 
 describe('SupplierQuestionsCard', () => {
   it('shows each answer and marks only No to check', () => {
-    const rows = [...render([ANSWERED]).querySelectorAll('li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+    const rows = [...render([ANSWERED]).querySelectorAll('.answers li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
     expect(rows[0]).toContain('Yes');
     expect(rows[0]).not.toContain('Check');
     expect(rows[1]).toContain('No');
@@ -28,17 +32,33 @@ describe('SupplierQuestionsCard', () => {
     expect(rows[2]).not.toContain('Check');
   });
 
+  it('says whose answers they are, for what, and links the certificate that came with them (Bilal, 25 Dec 2026)', () => {
+    const el = render([ANSWERED]);
+    const about = el.querySelector('[data-test="answers-about"]')?.textContent?.replace(/\s+/g, ' ');
+    expect(el.textContent).toContain('Received from Supplier');
+    expect(el.textContent).toContain('Acme Stocks');
+    expect(el.textContent).not.toMatch(/question|answer/i); // Bilal: no such words on this card
+    expect(about).toContain('1 Jan 2027 by Aisha');
+    expect(about).toContain('Chicken stock');
+    expect(about).toContain('Chilli powder');
+    expect(about).toContain('received 4 Jan 2027, expires 12 Mar 2027');
+    expect(about).toContain('Certificates received for 1 of 2 ingredients. Still missing: Chilli powder.');
+    expect(about).toContain('Pending review');
+    expect(el.querySelector('[data-test="answers-certificate"]')?.getAttribute('href')).toBe('/certificates/50');
+    expect(render([{ ...ANSWERED, certificates: [] }]).textContent).toContain('None with this link yet');
+  });
+
   it('opens the latest answers and folds earlier ones', () => {
     const sets = [...render([{ ...ANSWERED, id: 3, answered_at: '2027-03-01T10:00:00Z' }, ANSWERED]).querySelectorAll('details')];
     expect(sets.map((d) => d.open)).toEqual([true, false]);
-    expect(sets[0].textContent).toContain('Answered 1 Mar 2027');
+    expect(sets[0].textContent).toContain('Received 1 Mar 2027');
   });
 
   it('says when the newest request still waits, above the earlier answers', () => {
     const el = render([open('waiting'), ANSWERED]);
-    expect(el.querySelector('[data-test="questions-state"]')?.textContent).toContain('Waiting for the supplier to answer.');
+    expect(el.querySelector('[data-test="questions-state"]')?.textContent).toContain('Waiting for the supplier to reply.');
     expect(el.querySelectorAll('details')).toHaveLength(1);
-    expect(render([open('not_answered')]).textContent).toContain('The link closed without answers.');
+    expect(render([open('not_answered')]).textContent).toContain('The link closed without a reply.');
     expect(render([ANSWERED, open('not_answered')]).querySelector('[data-test="questions-state"]')).toBeNull();
   });
 });

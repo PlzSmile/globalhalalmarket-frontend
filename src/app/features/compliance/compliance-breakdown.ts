@@ -67,8 +67,8 @@ let nextId = 0;
   styles: `
     :host { display: grid; gap: var(--space-4); }
     /* 3 Nov 2026: each market is its own panel with the market's colour on the left; its ingredients sit in two columns. */
-    .market { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg);
-      border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent); border-left: 4px solid var(--market-colour, var(--color-primary));
+    .market { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-card);
+      border: 1px solid var(--color-border-strong); border-left: 4px solid var(--market-colour, var(--color-primary));
       background: var(--color-surface); }
     .market--BPJPH { --market-colour: var(--market-id); }
     .market--JAKIM { --market-colour: var(--market-my); }

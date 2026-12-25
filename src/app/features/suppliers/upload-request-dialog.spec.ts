@@ -18,20 +18,24 @@ import { PREVIEW_DELAY_MS } from '../../shared/ui/email-composer';
 
 const ACME: SupplierDetail = { id: 5, name: 'Acme Gelatin', contact_email: 'Q@acme.test', country: null,
   ingredients: [{ id: 1, name: 'Gelatin' }, { id: 2, name: 'Salt' }], certificates: [] };
-const SENT: SentUploadRequest = { id: 9, status: 'open', closed_reason: null, ingredients: [{ id: 1, name: 'Gelatin' }], note: null, expires_at: '2026-10-13T10:00:00+00:00',
+const SENT: SentUploadRequest = { id: 9, status: 'open', closed_reason: null, ingredients: [{ id: 1, name: 'Gelatin', received: false }], note: null, expires_at: '2026-10-13T10:00:00+00:00',
   emailed_to_saved_address: true, email: { status: 'sent', to: 'q@acme.test', at: '2026-11-04T14:32:00Z' }, can_copy_link: true, uploads_count: 0, max_uploads: 5, created_at: null, requested_by: null, link: 'https://globalhalalmarket.test/upload/abc' };
 const TEMPLATE: EmailTemplate = { kind: 'upload_request', label: 'Certificate request', subject: '[Your Company] asks for your halal certificates',
   message: 'Hello [Supplier Name],\n\n[Upload Link]', is_default: true, placeholders: ['Supplier Name', 'Upload Link'] };
 
+const STANDARD = [{ key: 'dedicated_line', text: 'Is this line only for halal?', ask: true }, { key: 'traceable', text: 'Can you trace each batch?', ask: true }];
+
 function setup(supplier: SupplierDetail = ACME, send = vi.fn(() => of(SENT)), hasOpenLink = false) {
   const snackBar = { open: vi.fn() };
+  const updateSize = vi.fn();
+  const halalQuestions = vi.fn(() => of({ questions: STANDARD, standard: STANDARD }));
   const clipboard = { copy: vi.fn(() => true) };
   const preview = vi.fn(() => of({ subject: 'Khan Foods asks for your halal certificates', html: '<p>Hello Acme Gelatin</p>' }));
   TestBed.configureTestingModule({
     providers: [
       { provide: MAT_DIALOG_DATA, useValue: { supplier, hasOpenLink } },
-      { provide: MatDialogRef, useValue: { close: vi.fn() } },
-      { provide: UploadRequestsApi, useValue: { send } },
+      { provide: MatDialogRef, useValue: { close: vi.fn(), updateSize } },
+      { provide: UploadRequestsApi, useValue: { send, halalQuestions } },
       { provide: EmailTemplatesApi, useValue: { list: () => of([TEMPLATE]), preview } },
       { provide: MatSnackBar, useValue: snackBar },
       { provide: Clipboard, useValue: clipboard },
@@ -41,12 +45,12 @@ function setup(supplier: SupplierDetail = ACME, send = vi.fn(() => of(SENT)), ha
   const fixture = TestBed.createComponent(UploadRequestDialog);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const dialog = fixture.componentInstance as unknown as Record<string, any>;
-  return { fixture, dialog, send, snackBar, clipboard, preview, el: fixture.nativeElement as HTMLElement };
+  return { fixture, dialog, updateSize, halalQuestions, send, snackBar, clipboard, preview, el: fixture.nativeElement as HTMLElement };
 }
 
 describe('UploadRequestDialog (Send email)', () => {
   it('fills the template and the supplier address, then sends the email the customer edited', async () => {
-    const { fixture, dialog, send, snackBar, el } = setup();
+    const { fixture, dialog, send, snackBar, updateSize, el } = setup();
     await settle(fixture);
     expect(dialog['subject']()).toBe('[Your Company] asks for your halal certificates');
     expect(dialog['to']()).toEqual(['q@acme.test']);
@@ -61,9 +65,11 @@ describe('UploadRequestDialog (Send email)', () => {
     expect(submitted.defaultPrevented).toBe(true);
     expect(send).toHaveBeenCalledWith(5, { ingredient_ids: [1], certificate_type: 'halal', note: null, send_email: true,
       email: { to: ['q@acme.test'], cc: ['boss@khan.test'], bcc: [], subject: '[Your Company] asks for your halal certificates', message: 'Dear [Supplier Name], please upload.' } });
-    expect(snackBar.open).toHaveBeenCalledWith('Email sent.', 'Close', { duration: 4000 });
+    expect(el.querySelector('h2')?.textContent).toBe('Request sent');
+    expect(snackBar.open).not.toHaveBeenCalled(); // the window says it; a message would cover Done on a phone
     expect((el.querySelector('[data-test="link"]') as HTMLInputElement).value).toBe('https://globalhalalmarket.test/upload/abc');
-    expect(el.querySelector('[data-test="sent-to"]')?.textContent).toContain('Emailed to q@acme.test at 4 Nov 2026');
+    expect(el.querySelector('[data-test="sent-to"]')?.textContent).toContain('Emailed to q@acme.test4 Nov 2026');
+    expect(updateSize).toHaveBeenCalledWith('440px'); // a small card, not the big window (Bilal, 25 Dec 2026)
   });
 
   it('shows the live preview for this supplier and the ticked ingredients', async () => {
@@ -102,25 +108,60 @@ describe('UploadRequestDialog (Send email)', () => {
     expect(scroll).toHaveBeenCalledTimes(2);
   });
 
-  it('asks halal questions only when turned on, all ticked at first (25 Dec 2026)', async () => {
-    const { fixture, dialog, send, preview, el } = setup();
+  it('asks halal questions only when turned on, and every question can be changed (25 Dec 2026)', async () => {
+    const { fixture, dialog, send, preview, halalQuestions, el } = setup();
     await settle(fixture);
+    expect(halalQuestions).not.toHaveBeenCalled();
     expect(el.querySelector('[data-test="questions"]')).toBeNull();
-    dialog['askQuestions'].set(true);
+    await dialog['toggleQuestions'](true);
     fixture.detectChanges();
-    expect(el.querySelectorAll('[data-test="questions"] mat-checkbox')).toHaveLength(8);
+    expect(el.querySelectorAll('[data-test="questions"] textarea')).toHaveLength(2);
+    expect(el.querySelector('[data-test="standard-questions"]')).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50));
     expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ with_questions: true }));
 
-    for (const { key } of dialog['allQuestions']) dialog['toggleQuestion'](key, false);
+    const type = (index: number, text: string): void => {
+      const box = el.querySelectorAll<HTMLTextAreaElement>('[data-test="questions"] textarea')[index];
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    type(0, 'Is line 4 only for halal?');
+    (el.querySelectorAll('[data-test="questions"] input[type="checkbox"]')[1] as HTMLInputElement).click();
+    (el.querySelector('[data-test="add-question"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
     await dialog['submit'](true);
+    expect(dialog['formError']()).toBe('Write the question, or remove it.');
     expect(send).not.toHaveBeenCalled();
-    expect(dialog['formError']()).toBe('Choose at least one question, or turn the questions off.');
 
-    dialog['toggleQuestion']('traceable', true);
-    dialog['toggleQuestion']('dedicated_line', true);
+    type(2, 'Do you train your staff?');
     await dialog['submit'](true);
-    expect(send).toHaveBeenCalledWith(5, expect.objectContaining({ question_keys: ['dedicated_line', 'traceable'] }));
+    expect(send).toHaveBeenCalledWith(5, expect.objectContaining({ questions: [
+      { key: 'dedicated_line', text: 'Is line 4 only for halal?', ask: true }, { key: 'traceable', text: 'Can you trace each batch?', ask: false },
+      { key: null, text: 'Do you train your staff?', ask: true }] }));
+  });
+
+  it('removes own questions, goes back to the standard ones and checks how many are asked', async () => {
+    const { fixture, dialog, send, el } = setup();
+    await settle(fixture);
+    await dialog['toggleQuestions'](true);
+    dialog['questions'].set([...STANDARD, { key: 'own_1', text: 'Mine?', ask: true }]);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-test^="remove-question"]')).toHaveLength(1);
+    (el.querySelector('[data-test="remove-question-2"]') as HTMLButtonElement).click();
+    expect(dialog['questions']()).toEqual(STANDARD);
+
+    dialog['questions'].set(STANDARD.map((q) => ({ ...q, ask: false })));
+    fixture.detectChanges();
+    await dialog['submit'](true);
+    expect(dialog['formError']()).toBe('Choose at least one question, or turn the questions off.');
+    (el.querySelector('[data-test="standard-questions"]') as HTMLButtonElement).click();
+    expect(dialog['questions']()).toEqual(STANDARD);
+
+    dialog['questions'].set(Array.from({ length: 11 }, (_, i) => ({ key: null, text: `Question ${i}?`, ask: true })));
+    await dialog['submit'](true);
+    expect(dialog['formError']()).toBe('Ask at most 10 questions at once.');
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('creates the link only, without an email', async () => {

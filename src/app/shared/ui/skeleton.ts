@@ -46,8 +46,8 @@ export type SkeletonKind = 'dashboard' | 'table' | 'detail' | 'list';
       .ld-card--tall { grid-row: 1 / span 2; }
     }
     .ld-card {
-      display: grid; place-items: center; min-height: 220px; border: 1px solid var(--color-border); border-radius: var(--radius-lg);
-      background: var(--color-surface); box-shadow: var(--shadow-card);
+      display: grid; place-items: center; min-height: 220px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-card);
+      background: var(--color-surface);
     }
     @media (max-width: 767px) { .ld-card--tall { display: none; } .ld-card { min-height: 160px; } }
     .ld-dots { display: inline-flex; align-items: center; gap: 10px; }

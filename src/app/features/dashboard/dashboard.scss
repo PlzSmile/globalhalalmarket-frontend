@@ -27,7 +27,7 @@
 /* ---- 14 Nov 2026 (Bilal, "like Foods Connected"): four numbers in one strip, each with a 12-week line ---- */
 .kpis {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: var(--space-5) 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-card);
+  padding: var(--space-5) 0; border: 1px solid var(--color-border-strong); border-radius: var(--radius-card); background: var(--color-surface);
 }
 .kpi {
   display: grid; gap: var(--space-1); align-content: start; min-width: 0; padding: var(--space-1) var(--space-5);

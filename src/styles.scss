@@ -170,6 +170,9 @@ a { color: var(--color-link); }
 .mat-mdc-button-base:not(.mat-mdc-icon-button):active { transform: scale(0.97); }
 .mat-mdc-unelevated-button.mat-primary:not(:disabled):hover { box-shadow: var(--shadow-md); }
 
+/* While a window is open the page behind shows no scrollbar; its room is kept, so nothing moves (25 Dec 2026, Bilal). */
+html.cdk-global-scrollblock { overflow-y: hidden; scrollbar-gutter: stable; }
+
 /* Dialogs: 5px corners (--radius-dialog, Bilal 16 Dec 2026). */
 .mat-mdc-dialog-container { --mat-dialog-container-shape: var(--radius-dialog); }
 
@@ -177,18 +180,18 @@ a { color: var(--color-link); }
 .mat-mdc-form-field { --mat-form-field-outlined-container-shape: var(--radius-md); }
 .mat-mdc-text-field-wrapper { background: var(--color-surface); border-radius: var(--radius-md); }
 
-// Cards: white surfaces floating on the warm canvas, soft layered shadow, rounded (Kinlo-style).
+// Cards: flat white surfaces with a thin grey border and 5px corners, no shadow (Bilal, 25 Dec 2026).
 .mat-mdc-card.hs-card {
   --mat-card-outlined-container-color: var(--color-surface);
-  --mat-card-outlined-outline-color: color-mix(in srgb, var(--color-border) 70%, transparent);
-  --mat-card-outlined-container-shape: var(--radius-lg);
+  --mat-card-outlined-outline-color: var(--color-border-strong);
+  --mat-card-outlined-container-shape: var(--radius-card);
   --mat-card-title-text-size: var(--text-lg);
   --mat-card-title-text-weight: var(--weight-semibold);
-  box-shadow: var(--shadow-card);
-  transition: box-shadow var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard);
+  box-shadow: none;
+  transition: border-color var(--duration-base) var(--ease-standard);
 }
-/* Cards that are one big link or button lift a little on hover. */
-.mat-mdc-card.hs-card--interactive:hover, .hs-lift:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-2px); }
+/* Cards that are one big link or button get a green border on hover. */
+.mat-mdc-card.hs-card--interactive:hover, .hs-lift:hover { --mat-card-outlined-outline-color: var(--color-primary); border-color: var(--color-primary); }
 
 /* Page header used on every tracker page: title, one line of help, actions on the right. */
 .hs-page-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-4); }

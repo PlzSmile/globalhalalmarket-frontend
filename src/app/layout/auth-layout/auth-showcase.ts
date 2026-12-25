@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { HighlightsApi } from '../../core/api/highlights-api';
 
 type Point = readonly [number, number];
 
-/** A cluster of certifiers in the drawing (decoration only; 16 Dec 2026 the lists themselves are the tiles below it). */
+/** A cluster of certifiers in the drawing (decoration only; 16 Dec 2026 the lists themselves are the tags below it). */
 interface Cluster {
   readonly hub: Point;
   readonly around: readonly Point[];
@@ -53,7 +52,7 @@ const LINKS: readonly string[] = CLUSTERS.map((m, i) => curve(m.hub, CENTER, i =
  */
 @Component({
   selector: 'hs-auth-showcase',
-  imports: [DatePipe, MatIconModule],
+  imports: [MatIconModule],
   template: `
     @let data = highlights();
     @if (!compact()) {
@@ -85,26 +84,10 @@ const LINKS: readonly string[] = CLUSTERS.map((m, i) => curve(m.hub, CENTER, i =
         <ul class="markets" aria-label="Recognised certification bodies per official list">
           @for (m of data!.markets; track m.name) {
             <li class="market">
-              <span class="market__row"><strong>{{ m.name }}</strong><span class="market__num">{{ m.recognised }}</span></span>
-              <span class="market__meta">{{ m.country }}</span>
+              <strong>{{ m.country }}</strong>&ngsp;<span class="market__meta">{{ m.name }}</span>&ngsp;<span class="market__num">{{ m.recognised }}</span>
             </li>
           }
         </ul>
-      }
-
-      @if (data?.changes?.length) {
-        <section class="changes" aria-labelledby="latest-title">
-          <h3 id="latest-title" class="changes__title">Latest from the official lists</h3>
-          <ul>
-            @for (change of data!.changes.slice(0, 2); track change.url + change.date) {
-              <li class="change">
-                <span class="change__tag" [class]="'change__tag change__tag--' + change.tone">{{ change.label }}</span>
-                <a class="change__body" [href]="change.url" target="_blank" rel="noopener">{{ change.body }}</a>
-                <span class="change__meta">{{ change.market }} · {{ change.date | date: 'd MMM y' }}</span>
-              </li>
-            }
-          </ul>
-        </section>
       }
     } @else {
       @if (data) {
@@ -137,30 +120,16 @@ const LINKS: readonly string[] = CLUSTERS.map((m, i) => curve(m.hub, CENTER, i =
     .net__halo--pulse { transform-box: fill-box; transform-origin: center; animation: pulse 2.6s ease-out infinite; }
     .net__hub { fill: var(--gold-500); stroke: var(--color-surface); stroke-width: 4; }
 
-    .markets { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); grid-auto-rows: 1fr; gap: var(--space-2); }
-    .market { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); background: var(--color-surface-raised);
-      border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
-    .market__row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); }
-    .market__num { font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--color-primary); line-height: 1; }
-    .market__meta { font-size: var(--text-sm); color: var(--color-text-muted); line-height: 1.3; }
-
-    .changes__title { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--color-text-muted); }
-    .changes ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-    .change { display: grid; align-content: start; justify-items: start; gap: var(--space-1); padding: var(--space-3);
-      background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
-    .change__body { color: var(--color-text); font-weight: var(--weight-semibold); text-decoration: none; font-size: var(--text-sm); line-height: 1.35; }
-    .change__body:hover { text-decoration: underline; }
-    .change__meta { font-size: var(--text-sm); color: var(--color-text-muted); }
-    .change__tag { padding: 1px var(--space-2); border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: var(--weight-semibold);
-      background: var(--color-neutral-bg); color: var(--color-neutral-fg); }
-    .change__tag--success { background: var(--color-success-bg); color: var(--color-success-fg); }
-    .change__tag--warning { background: var(--color-warning-bg); color: var(--color-warning-fg); }
-    .change__tag--danger { background: var(--color-danger-bg); color: var(--color-danger-fg); }
-    .change__tag--info { background: var(--color-info-bg); color: var(--color-info-fg); }
+    /* 25 Dec 2026 (Bilal): one small tag per country instead of a tile. */
+    .markets { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+    .market { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-3); background: var(--color-surface);
+      border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); font-size: var(--text-sm); line-height: 1.5; }
+    .market__meta { color: var(--color-text-muted); }
+    .market__num { font-weight: var(--weight-bold); color: var(--color-primary); }
 
     .strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-    .strip li { display: grid; gap: 2px; padding: var(--space-2) var(--space-1); border-radius: var(--radius-md); text-align: center;
-      background: var(--color-surface); border: 1px solid var(--color-border); }
+    .strip li { display: grid; gap: 2px; padding: var(--space-2) var(--space-1); border-radius: var(--radius-card); text-align: center;
+      background: var(--color-surface); border: 1px solid var(--color-border-strong); }
     .strip strong { font-size: var(--text-xl); color: var(--color-primary); }
     .strip span { font-size: var(--text-sm); color: var(--color-text-muted); }
 

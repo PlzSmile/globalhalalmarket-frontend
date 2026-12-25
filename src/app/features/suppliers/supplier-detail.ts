@@ -18,11 +18,12 @@ import { CertificateStatusBadge } from '../../shared/ui/certificate-status-badge
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
 import { LinkPicker } from '../../shared/ui/link-picker';
 import { UploadRequestsApi } from '../../core/api/upload-requests-api';
-import { CLOSED_REASON_TEXT, UploadRequestItem } from '../../core/models/upload-requests';
+import { CLOSED_REASON_TEXT, UploadRequestItem, missingIngredients } from '../../core/models/upload-requests';
 import { CertificateDialog, CertificateDialogData } from '../certificates/certificate-dialog';
 import { SupplierQuestionnaire } from '../../core/models/questionnaires';
 import { SupplierQuestionsCard } from './supplier-questions-card';
-import { UploadRequestDialog, UploadRequestDialogData } from './upload-request-dialog';
+import { RequestIngredients } from './request-ingredients';
+import { UPLOAD_REQUEST_DIALOG_SIZE, UploadRequestDialog, UploadRequestDialogData } from './upload-request-dialog';
 import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from './supplier-dialog';
 
 import { Skeleton } from '../../shared/ui/skeleton';
@@ -31,7 +32,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
 
 @Component({
   selector: 'hs-supplier-detail',
-  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, CertificateStatusBadge, SupplierQuestionsCard],
+  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, CertificateStatusBadge, RequestIngredients, SupplierQuestionsCard],
   template: `
     <a routerLink="/suppliers" class="back">← All suppliers</a>
     @let s = state();
@@ -53,12 +54,14 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
       <header class="page-top">
         <div>
           <h1 class="page-top__title">{{ supplier.name }}</h1>
-          <p class="muted">{{ place(supplier) || 'Country not set' }}</p>
-          @if (supplier.contact_email) {
-            <p><a [href]="mailto(supplier.contact_email)" class="mail" data-test="mailto">{{ supplier.contact_email }}</a></p>
-          } @else {
-            <p class="muted">No contact email yet.</p>
-          }
+          <!-- 25 Dec 2026 (Bilal): the email beside the place -->
+          <p class="muted where"><span>{{ place(supplier) || 'Country not set' }}</span>
+            @if (supplier.contact_email) {
+              <a [href]="mailto(supplier.contact_email)" class="tap" data-test="mailto">{{ supplier.contact_email }}</a>
+            } @else {
+              <span>No contact email yet</span>
+            }
+          </p>
         </div>
         <div class="actions">
           <button mat-stroked-button type="button" class="btn" (click)="editSupplier(supplier)" [disabled]="busy()">Edit</button>
@@ -71,7 +74,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
         <mat-card appearance="outlined" class="hs-card" data-test="supplier-details"><mat-card-content>
           <dl class="facts">
             @for (fact of facts; track fact.label) {
-              <div><dt>{{ fact.label }}</dt><dd>@if (fact.href) { <a [href]="fact.href" [attr.target]="fact.external ? '_blank' : null" rel="noopener noreferrer" class="mail">{{ fact.value }}</a> } @else { {{ fact.value }} }</dd></div>
+              <div><dt>{{ fact.label }}</dt><dd>@if (fact.href) { <a [href]="fact.href" [attr.target]="fact.external ? '_blank' : null" rel="noopener noreferrer" class="tap">{{ fact.value }}</a> } @else { {{ fact.value }} }</dd></div>
             }
           </dl>
         </mat-card-content></mat-card>
@@ -100,8 +103,8 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
         </mat-card-content>
       </mat-card>
 
-      <mat-card appearance="outlined" class="hs-card" data-test="supplier-certificates">
-        <mat-card-header><mat-card-title><h2 class="card-title">Certificates</h2></mat-card-title></mat-card-header>
+      <mat-card appearance="outlined" class="hs-card cards__certificates" data-test="supplier-certificates">
+        <mat-card-header><mat-card-title><h2 class="card-title">Certificates History</h2></mat-card-title></mat-card-header>
         <mat-card-content>
           <!-- 4 Nov 2026 (Bilal): one button, two ways: ask the supplier by email, or add the PDF yourself. -->
           <button mat-stroked-button type="button" class="btn" [matMenuTriggerFor]="addMenu" [disabled]="busy()" data-test="add-supplier-certificate">
@@ -127,9 +130,11 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
             <ul class="rows">
               @for (certificate of supplier.certificates; track certificate.id) {
                 <li class="row">
-                  <a [routerLink]="['/certificates', certificate.id]" class="mail">{{ name(certificate) }}</a>
+                  <div class="cert-main">
+                    <a [routerLink]="['/certificates', certificate.id]" class="tap">{{ name(certificate) }}</a>
+                    <span class="muted dates">@if (certificate.created_at) { Added {{ date(certificate.created_at) }} · }Expires {{ date(certificate.expires_on) }}</span>
+                  </div>
                   <span class="cert-meta">
-                    <span class="muted">until {{ date(certificate.expires_on) }}</span>
                     <hs-certificate-status-badge [status]="certificate.status" />
                   </span>
                 </li>
@@ -146,14 +151,17 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
                 <li class="row link-row">
                   <div class="link-row__main">
                     <span class="link-state link-state--{{ item.status }}">{{ item.status === 'open' ? 'Link active: waiting for the supplier' : item.status === 'expired' ? 'Link expired' : 'Link closed' }}</span>
-                    <span>{{ ingredientNames(item) }}</span>
+                    <hs-request-ingredients [ingredients]="item.ingredients" [closedReason]="item.closed_reason" />
                     <span class="email-line email-line--{{ item.email.status }}" [attr.data-test]="'email-' + item.id">
                       <mat-icon [svgIcon]="item.email.status === 'failed' ? 'alert' : item.email.status === 'sent' ? 'check' : 'mail'" />
                       {{ emailText(item) }}
                     </span>
-                    <span class="muted">{{ item.requested_by ? 'By ' + item.requested_by.name + ' · ' : '' }}expires {{ date(item.expires_at) }} · {{ item.uploads_count }} of {{ item.max_uploads }} uploaded</span>
+                    <span class="muted">{{ item.created_at ? 'Requested ' + date(item.created_at) : '' }}{{ item.requested_by ? ' by ' + item.requested_by.name : '' }}{{ item.created_at || item.requested_by ? ' · ' : '' }}link expires {{ date(item.expires_at) }} · {{ item.uploads_count }} of {{ item.max_uploads }} uploaded</span>
                     @if (item.closed_reason) { <span class="muted">{{ reasonText[item.closed_reason] }}</span> }
                   </div>
+                  @if (canAskAgain(item)) {
+                    <div class="link-actions"><button mat-stroked-button type="button" class="btn" (click)="askForMissing(item)" data-test="ask-missing">Ask for the missing</button></div>
+                  }
                   @if (item.status === 'open') {
                     <div class="link-actions">
                       @if (item.can_copy_link) {
@@ -168,13 +176,19 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           }
         </mat-card-content>
       </mat-card>
-      @if (questionnaires().length) { <hs-supplier-questions-card [questionnaires]="questionnaires()" /> }
+      @if (questionnaires().length) { <hs-supplier-questions-card [questionnaires]="questionnaires()" [supplierName]="supplier.name" /> }
       </div>
     }
   `,
   styles: `
     :host { display: grid; gap: var(--space-4); }
-    .back, .mail { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+    .back { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+    /* A link in a line of text: no extra space above it, but still a full-size tap area on a phone. */
+    .tap { position: relative; }
+    .tap::after { content: ''; position: absolute; inset-inline: 0; top: 50%; height: var(--touch-target); transform: translateY(-50%); }
+    .where { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+    .cert-main { display: grid; gap: var(--space-half); min-width: 0; padding-block: var(--space-2); }
+    .dates { font-size: var(--text-sm); }
     .page-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
     .page-top__title { font-size: var(--text-2xl); letter-spacing: -0.02em; }
     .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -185,11 +199,12 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     .facts dt { font-size: var(--text-sm); color: var(--color-text-muted); }
     .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
     .cards { display: grid; gap: var(--space-4); align-items: start; }
-    @media (min-width: 1200px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    /* The questions sit under the ingredients, beside the longer certificates card. */
+    @media (min-width: 1200px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; } .cards__certificates { grid-column: 2; grid-row: 1 / span 2; } }
     .rows { list-style: none; margin: var(--space-4) 0 0; padding: 0; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); border-top: 1px solid var(--color-border); padding-block: var(--space-1); }
     .cert-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
-    .link-row { align-items: flex-start; flex-wrap: wrap; }
+    .link-row { align-items: flex-start; flex-wrap: wrap; padding-block: var(--space-3); }
     .link-row__main { display: grid; gap: var(--space-1); min-width: 0; }
     .link-state { font-size: var(--text-xs); font-weight: var(--weight-semibold); }
     .link-state--open { color: var(--color-success-fg); }
@@ -330,13 +345,18 @@ export class SupplierDetailPage implements OnInit {
     }
   }
 
-  protected async requestCertificates(): Promise<void> {
+  protected askForMissing(item: UploadRequestItem): Promise<void> {
+    return this.requestCertificates(missingIngredients(item.ingredients, item.closed_reason).map((i) => i.id));
+  }
+
+  /** ingredientIds: the ones ticked at first; all when left out. */
+  protected async requestCertificates(ingredientIds?: readonly number[]): Promise<void> {
     const s = this.state();
     if (s.kind !== 'ready') {
       return;
     }
-    const data: UploadRequestDialogData = { supplier: s.supplier, hasOpenLink: this.requests().some((r) => r.status === 'open') };
-    await firstValueFrom(this.dialog.open(UploadRequestDialog, { data, autoFocus: false, width: '1400px', maxWidth: 'calc(100vw - 32px)', height: 'calc(100dvh - 32px)', maxHeight: 'calc(100dvh - 32px)' }).afterClosed());
+    const data: UploadRequestDialogData = { supplier: s.supplier, hasOpenLink: this.requests().some((r) => r.status === 'open'), ingredientIds };
+    await firstValueFrom(this.dialog.open(UploadRequestDialog, { data, ...UPLOAD_REQUEST_DIALOG_SIZE }).afterClosed());
     await this.loadRequests();
   }
 
@@ -375,8 +395,9 @@ export class SupplierDetailPage implements OnInit {
     }
   }
 
-  protected ingredientNames(item: UploadRequestItem): string {
-    return item.ingredients.map((i) => i.name).join(', ');
+  /** Only on the newest request, and only when its link is closed: an open link can still get the rest. */
+  protected canAskAgain(item: UploadRequestItem): boolean {
+    return item.id === this.requests()[0]?.id && item.status !== 'open' && missingIngredients(item.ingredients, item.closed_reason).length > 0;
   }
 
   protected async editSupplier(supplier: SupplierDetail): Promise<void> {

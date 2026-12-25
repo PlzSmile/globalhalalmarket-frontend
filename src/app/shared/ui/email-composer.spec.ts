@@ -37,7 +37,7 @@ describe('EmailComposer', () => {
 
     expect(preview).toHaveBeenCalledTimes(1);
     expect(preview).toHaveBeenCalledWith({ kind: 'upload_request', subject: '[Your Company] asks', message: 'Hello [Supplier Name]', supplier_id: null, ingredient_ids: [], certificate_type: 'halal' });
-    expect(el.querySelector('iframe[data-test="preview"]')?.getAttribute('sandbox')).toBe('');
+    expect(el.querySelector('iframe[data-test="preview"]')?.getAttribute('sandbox')).toBe('allow-same-origin'); // never scripts, forms, pop-ups or navigation
     expect(el.textContent).toContain('Khan Foods asks');
   });
 

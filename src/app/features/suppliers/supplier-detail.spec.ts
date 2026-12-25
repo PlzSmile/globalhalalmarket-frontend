@@ -16,11 +16,11 @@ import { LiveChanges } from '../../core/live/live-changes';
 import { settle } from '../../../testing/settle';
 
 const ACME: SupplierDetail = { id: 5, name: 'Acme Gelatin', contact_email: 'q@acme.test', country: { code: 'GB', name: 'United Kingdom' }, ingredients: [{ id: 3, name: 'Gelatin' }],
-  certificates: [{ id: 11, status: 'approved', body: null, body_name_other: 'Midlands Halal Board', supplier: { id: 5, name: 'Acme Gelatin' }, certificate_number: 'MHB-1', issued_on: null, expires_on: '2027-03-12', ingredients_count: 1 }] };
+  certificates: [{ id: 11, status: 'approved', body: null, body_name_other: 'Midlands Halal Board', supplier: { id: 5, name: 'Acme Gelatin' }, certificate_number: 'MHB-1', issued_on: null, expires_on: '2027-03-12', ingredients_count: 1, created_at: '2026-10-02T09:00:00Z' }] };
 
 const REQUESTS: UploadRequestItem[] = [
-  { id: 2, status: 'open', closed_reason: null, ingredients: [{ id: 3, name: 'Gelatin' }], note: null, expires_at: '2026-10-13T10:00:00+00:00', emailed_to_saved_address: true, email: { status: 'sent', to: 'q@acme.test', at: '2026-09-29T10:05:00Z' }, can_copy_link: true, uploads_count: 1, max_uploads: 5, created_at: '2026-09-29T10:00:00+00:00', requested_by: { id: 1, name: 'Aisha' } },
-  { id: 1, status: 'closed', closed_reason: 'replaced', ingredients: [{ id: 3, name: 'Gelatin' }], note: null, expires_at: '2026-10-10T10:00:00+00:00', emailed_to_saved_address: false, email: { status: 'failed', to: 'q@acme.test', at: '2026-09-26T10:05:00Z' }, can_copy_link: false, uploads_count: 0, max_uploads: 5, created_at: '2026-09-26T10:00:00+00:00', requested_by: null },
+  { id: 2, status: 'open', closed_reason: null, ingredients: [{ id: 3, name: 'Gelatin', received: false }], note: null, expires_at: '2026-10-13T10:00:00+00:00', emailed_to_saved_address: true, email: { status: 'sent', to: 'q@acme.test', at: '2026-09-29T10:05:00Z' }, can_copy_link: true, uploads_count: 1, max_uploads: 5, created_at: '2026-09-29T10:00:00+00:00', requested_by: { id: 1, name: 'Aisha' } },
+  { id: 1, status: 'closed', closed_reason: 'replaced', ingredients: [{ id: 3, name: 'Gelatin', received: false }], note: null, expires_at: '2026-10-10T10:00:00+00:00', emailed_to_saved_address: false, email: { status: 'failed', to: 'q@acme.test', at: '2026-09-26T10:05:00Z' }, can_copy_link: false, uploads_count: 0, max_uploads: 5, created_at: '2026-09-26T10:00:00+00:00', requested_by: null },
 ];
 
 function setup(api: Record<string, unknown> = {}, uploadsOverrides: Record<string, unknown> = {}) {
@@ -62,7 +62,7 @@ describe('SupplierDetailPage', () => {
     expect(none.uploads.questionnaires).toHaveBeenCalledWith(5);
     expect(none.el.querySelector('[data-test="supplier-questions"]')).toBeNull();
     TestBed.resetTestingModule();
-    const some = setup({}, { questionnaires: vi.fn(() => of([{ id: 1, status: 'waiting', asked_at: '2027-01-01T10:00:00Z', answered_at: null, questions: [] }])) });
+    const some = setup({}, { questionnaires: vi.fn(() => of([{ id: 1, status: 'waiting', asked_at: '2027-01-01T10:00:00Z', answered_at: null, questions: [], requested_by: null, ingredients: [], certificates: [] }])) });
     await settle(some.fixture);
     expect(some.el.querySelector('[data-test="supplier-questions"]')?.textContent).toContain('Waiting for the supplier');
   });
@@ -95,6 +95,23 @@ describe('SupplierDetailPage', () => {
     expect(snackBar.open).toHaveBeenCalledWith('Someone else changed this just now. The page is up to date again.', 'Close', { duration: 6000 });
   });
 
+  it('says which requested ingredients got no certificate and asks only for those (Bilal, 25 Dec 2026)', async () => {
+    const partial = (status: 'open' | 'closed'): UploadRequestItem => ({ ...REQUESTS[0], status, closed_reason: status === 'closed' ? 'finished' : null, ingredients: [{ id: 3, name: 'Beef extract', received: true }, { id: 4, name: 'Chilli powder', received: false }] });
+    const { fixture, el } = setup({}, { list: vi.fn(() => of([partial('closed'), REQUESTS[1]])) });
+    await settle(fixture);
+    const messages = [...el.querySelectorAll('[data-test="ingredients-received"]')].map((e) => e.textContent);
+    expect(messages).toEqual(['Certificates received for 1 of 2 ingredients. Still missing: Chilli powder.']); // nothing about a request without uploads
+    (el.querySelector('[data-test="ask-missing"]') as HTMLButtonElement).click();
+    const dialog = TestBed.inject(MatDialog) as unknown as { open: ReturnType<typeof vi.fn> };
+    expect((dialog.open.mock.calls.at(-1) as [unknown, { data: { ingredientIds: number[] } }])[1].data.ingredientIds).toEqual([4]);
+
+    TestBed.resetTestingModule();
+    const open = setup({}, { list: vi.fn(() => of([partial('open')])) });
+    await settle(open.fixture);
+    expect(open.el.textContent).toContain('Still missing: Chilli powder.');
+    expect(open.el.querySelector('[data-test="ask-missing"]')).toBeNull(); // the supplier can still add it
+  });
+
   it('builds a mailto link that cannot add hidden recipients', async () => {
     const { fixture, el } = setup({ get: vi.fn(() => of({ ...ACME, contact_email: 'a?bcc=x@evil.test&z=@acme.test' })) });
     await settle(fixture);
@@ -114,7 +131,7 @@ describe('SupplierDetailPage', () => {
     await settle(fixture);
     const card = el.querySelector('[data-test="supplier-certificates"]') as HTMLElement;
     expect(card.textContent).toContain('Midlands Halal Board');
-    expect(card.textContent).toContain('12 Mar 2027');
+    expect(card.textContent).toContain('Added 2 Oct 2026 · Expires 12 Mar 2027');
     expect((card.querySelector('a') as HTMLAnchorElement).getAttribute('href')).toContain('/certificates/11');
     await page['addCertificate']();
     const options = (dialog.open.mock.calls.at(-1) as unknown[])[1] as { data: { supplier: { id: number } } };
@@ -144,7 +161,7 @@ describe('SupplierDetailPage', () => {
     expect(card.textContent).toContain('Link active: waiting for the supplier');
     expect(card.querySelector('[data-test="email-2"]')?.textContent).toContain('Emailed to q@acme.test · 29 Sep 2026');
     expect(card.querySelector('[data-test="email-1"]')?.textContent).toContain('Email to q@acme.test failed');
-    expect(card.textContent).toContain('By Aisha');
+    expect(card.textContent).toContain('Requested 29 Sep 2026 by Aisha');
     expect(card.textContent).toContain('1 of 5 uploaded');
     expect(card.textContent).toContain('Replaced by a newer link');
     expect(card.textContent).toContain('13 Oct 2026');

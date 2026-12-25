@@ -88,7 +88,7 @@ export const SETUP_STEPS: readonly { readonly key: SetupStep | 'email'; readonly
     .setup__top, .setup__card { box-sizing: border-box; width: min(100%, 36rem); }
     .setup__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
     .setup__card { display: grid; gap: var(--space-3); padding: var(--space-5) var(--space-4); background: var(--color-surface);
-      border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
+      border: 1px solid var(--color-border-strong); border-radius: var(--radius-card); }
     .setup__card p { margin: 0; line-height: 1.55; }
     .setup__title { margin: 0; font-size: var(--text-2xl); }
     .setup__lead { color: var(--color-text-muted); }

@@ -36,6 +36,8 @@ export interface CertificateListItem {
   readonly issued_on: string | null;
   readonly expires_on: string;
   readonly ingredients_count: number;
+  /** When it was added here, by you or by the supplier (25 Dec 2026). */
+  readonly created_at?: string | null;
   /** Archived (Phase 6a): kept with its PDF, hidden by default, read-only until restored. */
   readonly archived_at?: string | null;
 }
@@ -53,7 +55,6 @@ export interface CertificateDetail extends CertificateListItem {
   readonly reviewed_by: NamedRef | null;
   readonly reviewed_at: string | null;
   readonly rejection_reason: string | null;
-  readonly created_at: string | null;
   /** Uploaded by the supplier through an upload link (Phase 5b). */
   readonly from_upload_link: boolean;
 }
