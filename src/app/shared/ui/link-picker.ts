@@ -22,11 +22,18 @@ type Choice = NamedRef | { readonly create: string };
       <mat-label>{{ label() }}</mat-label>
       <input #box matInput [formControl]="text" [matAutocomplete]="auto" (focus)="onFocus()" [attr.data-test]="testId()" autocomplete="off" />
       <mat-autocomplete #auto="matAutocomplete" [class]="editable() ? 'picker-panel' : ''" [autoActiveFirstOption]="true" [displayWith]="display" (optionSelected)="select($event.option.value)">
+        @if (createLabel() && !typed().trim()) {
+          <mat-option class="picker-create" [value]="{ create: '' }" data-test="picker-create"><mat-icon svgIcon="plus" />{{ createLabel() }}</mat-option>
+        }
         @for (option of options(); track option.id) {
           <mat-option [value]="option"><ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: option }" /></mat-option>
         }
         @if (createName(); as name) {
-          <mat-option [value]="{ create: name }">Create "{{ name }}"</mat-option>
+          @if (createLabel()) {
+            <mat-option class="picker-create" [value]="{ create: name }" data-test="picker-create"><mat-icon svgIcon="plus" />{{ createLabel() }} "{{ name }}"</mat-option>
+          } @else {
+            <mat-option [value]="{ create: name }">Create "{{ name }}"</mat-option>
+          }
         }
         @if (others().length) {
           <mat-optgroup [label]="othersLabel()" data-test="picker-others">
@@ -68,6 +75,8 @@ export class LinkPicker {
   readonly testId = input('link-picker');
   /** 22 Dec 2026 (Bilal): with a label, records that do not match the typed text stay listed under it, below the matches. */
   readonly othersLabel = input('');
+  /** 26 Dec 2026 (Bilal): with a label, a new record can always be added from the list, also before typing (the name is then empty: the parent opens its form). */
+  readonly createLabel = input('');
   readonly picked = output<LinkTarget>();
   /** 22 Dec 2026: an Edit button on every option. The parent loads the record, calls editReady(), then reopen() after the dialog. */
   readonly editable = input(false);
@@ -78,7 +87,7 @@ export class LinkPicker {
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   protected readonly text = new FormControl<string>('', { nonNullable: true });
-  private readonly typed = signal('');
+  protected readonly typed = signal('');
   private readonly results = signal<readonly PickerOption[]>([]);
   private readonly everything = signal<readonly PickerOption[]>([]);
   private readonly queries = new Subject<{ value: string; force: boolean }>();

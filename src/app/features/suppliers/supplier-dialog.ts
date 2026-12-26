@@ -21,7 +21,8 @@ export const SUPPLIER_DIALOG_SIZE = { autoFocus: 'first-tabbable', width: '760px
 /** Optional one-line text fields: blank is sent as null. */
 const TEXTS = ['supplier_code', 'registration_number', 'website', 'contact_name', 'contact_role', 'contact_phone', 'address', 'city', 'postcode'] as const;
 
-export interface SupplierDialogData { readonly supplier: SupplierDetail | null; }
+/** name: already typed for a new supplier (product page). */
+export interface SupplierDialogData { readonly supplier: SupplierDetail | null; readonly name?: string; }
 
 /** The country field holds a Country (picked) or text (typing); only a picked country or empty is valid. */
 function countryPicked(control: AbstractControl<Country | string>): ValidationErrors | null {
@@ -166,7 +167,7 @@ export class SupplierDialog {
   protected readonly formError = signal<string | null>(null);
 
   protected readonly form = this.fb.group({
-    name: [this.data.supplier?.name ?? '', [Validators.required, Validators.maxLength(160)]],
+    name: [this.data.supplier?.name ?? this.data.name ?? '', [Validators.required, Validators.maxLength(160)]],
     contact_email: [this.data.supplier?.contact_email ?? '', [Validators.email, Validators.maxLength(254)]],
     supplier_type: this.fb.control<SupplierType | ''>(this.data.supplier?.supplier_type ?? ''),
     supplier_code: [this.data.supplier?.supplier_code ?? ''],

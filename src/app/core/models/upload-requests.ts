@@ -18,9 +18,9 @@ export interface UploadRequestEmail {
 /** A requested ingredient and whether a certificate for it came with this link (25 Dec 2026). */
 export interface RequestedIngredient extends NamedRef { readonly received: boolean; }
 
-/** Known only once something was sent; a link closed as "all covered" misses nothing. */
-export function missingIngredients(ingredients: readonly RequestedIngredient[], closedReason: UploadClosedReason | null): readonly RequestedIngredient[] {
-  return closedReason === 'covered' || !ingredients.some((i) => i.received) ? [] : ingredients.filter((i) => !i.received);
+/** Known only once something was sent (any type); a link closed as "all covered" misses nothing. */
+export function missingIngredients(ingredients: readonly RequestedIngredient[], sent: boolean, closedReason: UploadClosedReason | null): readonly RequestedIngredient[] {
+  return closedReason === 'covered' || !sent ? [] : ingredients.filter((i) => !i.received);
 }
 
 export interface UploadRequestItem {
@@ -28,6 +28,9 @@ export interface UploadRequestItem {
   readonly status: UploadRequestStatus;
   readonly closed_reason: UploadClosedReason | null;
   readonly ingredients: readonly RequestedIngredient[];
+  /** The type asked for, as in a sentence ("halal", "IFS Food"), and the types that came but were not asked for (26 Dec 2026). */
+  readonly type: string;
+  readonly other_types: readonly string[];
   readonly note: string | null;
   readonly expires_at: string;
   readonly emailed_to_saved_address: boolean;

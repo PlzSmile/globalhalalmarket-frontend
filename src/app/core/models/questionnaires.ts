@@ -17,6 +17,7 @@ export interface QuestionnaireItem {
 export interface QuestionnaireCertificate {
   readonly id: number;
   readonly name: string;
+  readonly type_label: string;
   readonly status: CertificateStatus;
   readonly expires_on: string;
   readonly created_at: string | null;
@@ -30,6 +31,8 @@ export interface SupplierQuestionnaire {
   readonly questions: readonly QuestionnaireItem[];
   readonly requested_by: string | null;
   readonly ingredients: readonly RequestedIngredient[];
+  readonly type: string;
+  readonly other_types: readonly string[];
   readonly certificates: readonly QuestionnaireCertificate[];
 }
 

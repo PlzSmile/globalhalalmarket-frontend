@@ -30,13 +30,14 @@ import { RequestIngredients } from './request-ingredients';
               <dt>Requested</dt><dd>{{ date(set.asked_at) }}{{ set.requested_by ? ' by ' + set.requested_by : '' }}</dd>
               @if (set.ingredients.length) {
                 <dt>Ingredients</dt>
-                <dd><hs-request-ingredients [ingredients]="set.ingredients" /></dd>
+                <dd><hs-request-ingredients [ingredients]="set.ingredients" [sent]="set.certificates.length > 0" [type]="set.type" [otherTypes]="set.other_types" /></dd>
               }
               <dt>Certificate</dt>
               <dd>
                 @for (c of set.certificates; track c.id) {
                   <span class="cert">
                     <a [routerLink]="['/certificates', c.id]" data-test="answers-certificate">{{ c.name }}</a>
+                    @if (c.type_label !== 'Halal') { <span class="muted">{{ c.type_label }} certificate</span> }
                     <span class="muted">received {{ date(c.created_at) }}, expires {{ date(c.expires_on) }}</span>
                     <hs-certificate-status-badge [status]="c.status" />
                   </span>

@@ -8,8 +8,8 @@ const ANSWERED: SupplierQuestionnaire = { id: 1, status: 'answered', asked_at: '
   { key: 'cleaning_records', text: 'Do you keep written cleaning records?', answer: 'no', comment: 'We start in February' },
   { key: 'cleaned_between', text: 'If the line is shared, is it fully cleaned before each halal run?', answer: 'na', comment: null },
 ], requested_by: 'Aisha', ingredients: [{ id: 3, name: 'Chicken stock', received: true }, { id: 4, name: 'Chilli powder', received: false }],
-  certificates: [{ id: 50, name: 'Midlands Halal Board', status: 'pending', expires_on: '2027-03-12', created_at: '2027-01-04T10:00:00Z' }] };
-const open = (status: 'waiting' | 'not_answered'): SupplierQuestionnaire => ({ id: 2, status, asked_at: '2027-02-01T10:00:00Z', answered_at: null, questions: [], requested_by: null, ingredients: [], certificates: [] });
+  type: 'halal', other_types: [], certificates: [{ id: 50, name: 'Midlands Halal Board', type_label: 'Halal', status: 'pending', expires_on: '2027-03-12', created_at: '2027-01-04T10:00:00Z' }] };
+const open = (status: 'waiting' | 'not_answered'): SupplierQuestionnaire => ({ id: 2, status, asked_at: '2027-02-01T10:00:00Z', answered_at: null, questions: [], requested_by: null, ingredients: [], type: 'halal', other_types: [], certificates: [] });
 
 function render(questionnaires: readonly SupplierQuestionnaire[]): HTMLElement {
   TestBed.resetTestingModule().configureTestingModule({ providers: [provideRouter([])] });
@@ -46,6 +46,14 @@ describe('SupplierQuestionsCard', () => {
     expect(about).toContain('Pending review');
     expect(el.querySelector('[data-test="answers-certificate"]')?.getAttribute('href')).toBe('/certificates/50');
     expect(render([{ ...ANSWERED, certificates: [] }]).textContent).toContain('None with this link yet');
+  });
+
+  it('says that another certificate type came than was asked for (Bilal, 26 Dec 2026)', () => {
+    const el = render([{ ...ANSWERED, ingredients: [{ id: 3, name: 'Green chilli', received: false }], other_types: ['IFS Food'],
+      certificates: [{ ...ANSWERED.certificates[0], type_label: 'IFS Food' }] }]);
+    const about = el.querySelector('[data-test="answers-about"]')?.textContent?.replace(/\s+/g, ' ');
+    expect(about).toContain('No halal certificate yet for: Green chilli. You asked for: halal. The supplier sent: IFS Food.');
+    expect(about).toContain('IFS Food certificate');
   });
 
   it('opens the latest answers and folds earlier ones', () => {

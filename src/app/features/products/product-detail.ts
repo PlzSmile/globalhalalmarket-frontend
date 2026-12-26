@@ -225,11 +225,21 @@ export class ProductDetailPage implements OnInit {
     }, 'The ingredient could not be removed. Please try again.');
   }
 
+  /** 26 Dec 2026 (Bilal): a new supplier gets the full form here too, not only a name; saving it links it to the ingredient. */
   protected async linkSupplier(ingredient: ProductIngredient, target: LinkTarget): Promise<void> {
+    let created: SupplierDetail | undefined;
+    if ('name' in target) {
+      const data: SupplierDialogData = { supplier: null, name: target.name };
+      created = await firstValueFrom(this.dialog.open<SupplierDialog, SupplierDialogData, SupplierDetail>(SupplierDialog, { data, ...SUPPLIER_DIALOG_SIZE }).afterClosed());
+      if (!created) {
+        return;
+      }
+    }
+    const link: LinkTarget = created ? { id: created.id } : target;
     await this.run(async () => {
-      await firstValueFrom(this.ingredients.linkSupplier(ingredient.id, target));
+      await firstValueFrom(this.ingredients.linkSupplier(ingredient.id, link));
       await this.load();
-      this.notify(`${'name' in target ? target.name : 'Supplier'} added to ${ingredient.name}. Next: press Add certificate.`);
+      this.notify(`${created?.name ?? 'Supplier'} added to ${ingredient.name}. Next: press Add certificate.`);
     }, 'The supplier could not be added. Please try again.');
   }
 

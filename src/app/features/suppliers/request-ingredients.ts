@@ -34,13 +34,19 @@ import { RequestedIngredient, UploadClosedReason, missingIngredients } from '../
 export class RequestIngredients {
   readonly ingredients = input.required<readonly RequestedIngredient[]>();
   readonly closedReason = input<UploadClosedReason | null>(null);
-  protected readonly missing = computed(() => missingIngredients(this.ingredients(), this.closedReason()));
+  /** At least one certificate came through the link. */
+  readonly sent = input.required<boolean>();
+  readonly type = input('halal');
+  readonly otherTypes = input<readonly string[]>([]);
+  protected readonly missing = computed(() => missingIngredients(this.ingredients(), this.sent(), this.closedReason()));
   protected readonly missingIds = computed(() => new Set(this.missing().map((i) => i.id)));
   protected readonly message = computed(() => {
     const total = this.ingredients().length;
     const received = this.ingredients().filter((i) => i.received).length;
     if (this.missing().length > 0) {
-      return `Certificates received for ${received} of ${total} ingredients. Still missing: ${this.missing().map((i) => i.name).join(', ')}.`;
+      const names = this.missing().map((i) => i.name).join(', ');
+      const other = this.otherTypes().length ? ` You asked for: ${this.type()}. The supplier sent: ${this.otherTypes().join(', ')}.` : '';
+      return (received > 0 ? `Certificates received for ${received} of ${total} ingredients. Still missing: ${names}.` : `No ${this.type()} certificate yet for: ${names}.`) + other;
     }
     return total > 0 && received === total ? (total === 1 ? 'Certificate received.' : `Certificates received for all ${total} ingredients.`) : null;
   });

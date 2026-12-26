@@ -106,6 +106,26 @@ describe('ProductDetailPage', () => {
     expect(picker.reopen).toHaveBeenCalledWith({ id: 5, name: 'Acme Gelatin', details: ['Leeds', 'q@acme.test'] });
   });
 
+  it('opens the full supplier form for a new supplier and links it when saved (Bilal, 26 Dec 2026)', async () => {
+    const { fixture, page, dialog, ingredients, snackBar } = setup();
+    await settle(fixture);
+    dialog.open.mockReturnValue({ afterClosed: () => of({ ...SUPPLIER, id: 46, name: 'Cardiff Foods' }) } as never);
+    await page['linkSupplier'](PRODUCT.ingredients[0], { name: 'Cardiff' });
+    expect((dialog.open.mock.calls[0] as unknown[])[1]).toMatchObject({ data: { supplier: null, name: 'Cardiff' } });
+    expect(ingredients.linkSupplier).toHaveBeenCalledWith(3, { id: 46 });
+    expect((snackBar.open.mock.calls[0] as unknown[])[0]).toContain('Cardiff Foods added to');
+  });
+
+  it('creates and links nothing when the new supplier form is cancelled', async () => {
+    const { fixture, page, dialog, ingredients } = setup();
+    await settle(fixture);
+    dialog.open.mockReturnValue({ afterClosed: () => of(undefined) } as never);
+    await page['linkSupplier'](PRODUCT.ingredients[0], { name: 'Cardiff' });
+    expect(ingredients.linkSupplier).not.toHaveBeenCalled();
+    await page['linkSupplier'](PRODUCT.ingredients[0], { id: 9 });
+    expect(ingredients.linkSupplier).toHaveBeenCalledWith(3, { id: 9 });
+  });
+
   it('keeps the dropdown open and explains when the supplier cannot be loaded for editing', async () => {
     const { fixture, page, dialog, snackBar } = setup();
     await settle(fixture);

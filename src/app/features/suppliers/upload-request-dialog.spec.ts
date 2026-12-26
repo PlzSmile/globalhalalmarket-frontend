@@ -18,7 +18,7 @@ import { PREVIEW_DELAY_MS } from '../../shared/ui/email-composer';
 
 const ACME: SupplierDetail = { id: 5, name: 'Acme Gelatin', contact_email: 'Q@acme.test', country: null,
   ingredients: [{ id: 1, name: 'Gelatin' }, { id: 2, name: 'Salt' }], certificates: [] };
-const SENT: SentUploadRequest = { id: 9, status: 'open', closed_reason: null, ingredients: [{ id: 1, name: 'Gelatin', received: false }], note: null, expires_at: '2026-10-13T10:00:00+00:00',
+const SENT: SentUploadRequest = { id: 9, status: 'open', closed_reason: null, ingredients: [{ id: 1, name: 'Gelatin', received: false }], type: 'halal', other_types: [], note: null, expires_at: '2026-10-13T10:00:00+00:00',
   emailed_to_saved_address: true, email: { status: 'sent', to: 'q@acme.test', at: '2026-11-04T14:32:00Z' }, can_copy_link: true, uploads_count: 0, max_uploads: 5, created_at: null, requested_by: null, link: 'https://globalhalalmarket.test/upload/abc' };
 const TEMPLATE: EmailTemplate = { kind: 'upload_request', label: 'Certificate request', subject: '[Your Company] asks for your halal certificates',
   message: 'Hello [Supplier Name],\n\n[Upload Link]', is_default: true, placeholders: ['Supplier Name', 'Upload Link'] };

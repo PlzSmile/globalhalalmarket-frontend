@@ -132,7 +132,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
                 <li class="row">
                   <div class="cert-main">
                     <a [routerLink]="['/certificates', certificate.id]" class="tap">{{ name(certificate) }}</a>
-                    <span class="muted dates">@if (certificate.created_at) { Added {{ date(certificate.created_at) }} · }Expires {{ date(certificate.expires_on) }}</span>
+                    <span class="muted dates">@if (certificate.type && certificate.type !== 'halal') { {{ certificate.type_label }} · }@if (certificate.created_at) { Added {{ date(certificate.created_at) }} · }Expires {{ date(certificate.expires_on) }}</span>
                   </div>
                   <span class="cert-meta">
                     <hs-certificate-status-badge [status]="certificate.status" />
@@ -151,7 +151,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
                 <li class="row link-row">
                   <div class="link-row__main">
                     <span class="link-state link-state--{{ item.status }}">{{ item.status === 'open' ? 'Link active: waiting for the supplier' : item.status === 'expired' ? 'Link expired' : 'Link closed' }}</span>
-                    <hs-request-ingredients [ingredients]="item.ingredients" [closedReason]="item.closed_reason" />
+                    <hs-request-ingredients [ingredients]="item.ingredients" [closedReason]="item.closed_reason" [sent]="item.uploads_count > 0" [type]="item.type" [otherTypes]="item.other_types" />
                     <span class="email-line email-line--{{ item.email.status }}" [attr.data-test]="'email-' + item.id">
                       <mat-icon [svgIcon]="item.email.status === 'failed' ? 'alert' : item.email.status === 'sent' ? 'check' : 'mail'" />
                       {{ emailText(item) }}
@@ -346,7 +346,7 @@ export class SupplierDetailPage implements OnInit {
   }
 
   protected askForMissing(item: UploadRequestItem): Promise<void> {
-    return this.requestCertificates(missingIngredients(item.ingredients, item.closed_reason).map((i) => i.id));
+    return this.requestCertificates(missingIngredients(item.ingredients, item.uploads_count > 0, item.closed_reason).map((i) => i.id));
   }
 
   /** ingredientIds: the ones ticked at first; all when left out. */
@@ -397,7 +397,7 @@ export class SupplierDetailPage implements OnInit {
 
   /** Only on the newest request, and only when its link is closed: an open link can still get the rest. */
   protected canAskAgain(item: UploadRequestItem): boolean {
-    return item.id === this.requests()[0]?.id && item.status !== 'open' && missingIngredients(item.ingredients, item.closed_reason).length > 0;
+    return item.id === this.requests()[0]?.id && item.status !== 'open' && missingIngredients(item.ingredients, item.uploads_count > 0, item.closed_reason).length > 0;
   }
 
   protected async editSupplier(supplier: SupplierDetail): Promise<void> {

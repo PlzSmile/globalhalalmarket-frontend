@@ -53,6 +53,25 @@ describe('LinkPicker', () => {
     expect(picker['text'].value).toBe('');
   });
 
+  it('with a label, offers to add a new record before typing too, and never instead of an exact match', () => {
+    const { fixture, picker, picked } = render();
+    fixture.componentRef.setInput('createLabel', 'Add new supplier');
+    fixture.detectChanges();
+    const options = () => {
+      vi.advanceTimersByTime(250);
+      picker['trigger']().openPanel();
+      fixture.detectChanges();
+      return [...document.querySelectorAll('mat-option')].map((o) => o.textContent?.trim());
+    };
+    expect(options()[0]).toBe('Add new supplier');
+    picker['text'].setValue('Cardiff');
+    expect(options()).toContain('Add new supplier "Cardiff"');
+    picker['text'].setValue('Gelatin');
+    expect(options().join()).not.toContain('Add new supplier');
+    picker['select']({ create: '' });
+    expect(picked).toEqual([{ name: '' }]);
+  });
+
   it('keeps the records that do not match below the matches when asked to', () => {
     const { fixture, picker, search } = render([4]);
     fixture.componentRef.setInput('othersLabel', 'Other suppliers');
