@@ -4,9 +4,9 @@ import { SupplierQuestionnaire } from '../../core/models/questionnaires';
 import { SupplierQuestionsCard } from './supplier-questions-card';
 
 const ANSWERED: SupplierQuestionnaire = { id: 1, status: 'answered', asked_at: '2027-01-01T10:00:00Z', answered_at: '2027-01-04T10:00:00Z', questions: [
-  { key: 'dedicated_line', text: 'Is this production line used only for halal products?', answer: 'yes', comment: null },
-  { key: 'cleaning_records', text: 'Do you keep written cleaning records?', answer: 'no', comment: 'We start in February' },
-  { key: 'cleaned_between', text: 'If the line is shared, is it fully cleaned before each halal run?', answer: 'na', comment: null },
+  { key: 'dedicated_line', text: 'Is this production line used only for halal products?', answer: 'yes', answer_label: 'Yes', check: false, comment: null },
+  { key: 'cleaning_records', text: 'Do you keep written cleaning records?', answer: 'no', answer_label: 'No', check: true, comment: 'We start in February' },
+  { key: 'cleaned_between', text: 'If the line is shared, is it fully cleaned before each halal run?', answer: 'na', answer_label: 'Does not apply', check: false, comment: null },
 ], requested_by: 'Aisha', ingredients: [{ id: 3, name: 'Chicken stock', received: true }, { id: 4, name: 'Chilli powder', received: false }],
   type: 'halal', other_types: [], certificates: [{ id: 50, name: 'Midlands Halal Board', type_label: 'Halal', status: 'pending', expires_on: '2027-03-12', created_at: '2027-01-04T10:00:00Z' }] };
 const open = (status: 'waiting' | 'not_answered'): SupplierQuestionnaire => ({ id: 2, status, asked_at: '2027-02-01T10:00:00Z', answered_at: null, questions: [], requested_by: null, ingredients: [], type: 'halal', other_types: [], certificates: [] });
@@ -30,6 +30,12 @@ describe('SupplierQuestionsCard', () => {
     expect(rows[1]).toContain('We start in February');
     expect(rows[2]).toContain('Does not apply');
     expect(rows[2]).not.toContain('Check');
+  });
+
+  it('shows the answers the customer wrote and marks the ones they want to check (26 Dec 2026)', () => {
+    const row = render([{ ...ANSWERED, questions: [{ key: 'own_1', text: 'How is the line used?', answer: 'o2', answer_label: 'Shared with other goods', check: true, comment: null }] }]).querySelector('.answers li');
+    expect(row?.textContent).toContain('Shared with other goods');
+    expect(row?.textContent).toContain('Check');
   });
 
   it('says whose answers they are, for what, and links the certificate that came with them (Bilal, 25 Dec 2026)', () => {

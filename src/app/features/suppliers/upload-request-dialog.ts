@@ -14,13 +14,14 @@ import { UploadRequestsApi } from '../../core/api/upload-requests-api';
 import { SupplierDetail } from '../../core/models/catalogue';
 import { CERTIFICATE_TYPES, CertificateType } from '../../core/models/certificates';
 import { EmailTemplate, MAX_RECIPIENTS } from '../../core/models/email-templates';
-import { HalalQuestionLists, MAX_ASKED_QUESTIONS, QuestionDraft } from '../../core/models/questionnaires';
+import { HalalQuestionLists, QuestionDraft, questionsProblem } from '../../core/models/questionnaires';
 import { SentUploadRequest } from '../../core/models/upload-requests';
 import { errorMessage } from '../../shared/forms/error-message';
 import { ukDateTime } from '../../shared/format/uk-date';
 import { EmailChips } from '../../shared/ui/email-chips';
 import { EmailComposer } from '../../shared/ui/email-composer';
 import { SecurityBadge } from '../../shared/ui/security-badge';
+import { AuthService } from '../../core/auth/auth.service';
 import { QuestionEditor } from './question-editor';
 
 export interface UploadRequestDialogData {
@@ -94,6 +95,7 @@ const SENT_WIDTH = '440px';
               @if (askQuestions()) {
                 @if (lists(); as l) {
                   <hs-question-editor [(questions)]="questions" [standard]="l.standard" />
+                  <p class="muted">{{ auth.canManageTeam() ? 'When you send, this list is kept for the next supplier.' : 'Your changes are for this request only.' }}</p>
                 } @else {
                   <p class="muted" role="status">{{ questionsError() ? 'Your questions could not be loaded. Turn this off and on to try again.' : 'Loading your questions…' }}</p>
                 }
@@ -136,7 +138,7 @@ const SENT_WIDTH = '440px';
     .done__link { display: flex; align-items: center; gap: var(--space-2); width: 100%; }
     .done__input { flex: 1; min-width: 0; height: var(--touch-target); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-box);
       background: var(--color-surface-muted); color: var(--color-text-muted); font: inherit; font-size: var(--text-sm); text-overflow: ellipsis; }
-    @media (max-width: 767px) { .done__input { font-size: var(--text-base); } }
+    @media (max-width: 767px) { .done__input { font-size: var(--text-input); } }
     .done__link button { flex: none; }
     .done__note { font-size: var(--text-sm); color: var(--color-text-muted); }
     .done__close { min-width: 120px; }
@@ -176,6 +178,7 @@ export class UploadRequestDialog {
   protected readonly certificateType = signal<CertificateType>('halal');
   protected readonly certificateTypes = CERTIFICATE_TYPES;
   /** 25 Dec 2026: the company's own list, loaded when the customer turns the questions on. */
+  protected readonly auth = inject(AuthService);
   protected readonly askQuestions = signal(false);
   protected readonly lists = signal<HalalQuestionLists | null>(null);
   protected readonly questions = signal<readonly QuestionDraft[]>([]);
@@ -257,8 +260,7 @@ export class UploadRequestDialog {
   private questionProblem(): string | null {
     if (!this.askQuestions()) return null;
     if (this.askedCount() === 0) return 'Choose at least one question, or turn the questions off.';
-    if (this.askedCount() > MAX_ASKED_QUESTIONS) return `Ask at most ${MAX_ASKED_QUESTIONS} questions at once.`;
-    return this.questions().some((q) => q.text.trim() === '') ? 'Write the question, or remove it.' : null;
+    return questionsProblem(this.questions());
   }
 
   protected async submit(sendEmail: boolean): Promise<void> {

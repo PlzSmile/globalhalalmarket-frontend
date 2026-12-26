@@ -7,7 +7,7 @@ import { ProductActionsCard } from './product-actions-card';
 import { ActionsApi } from '../../core/api/actions-api';
 import { ActionItem } from '../../core/models/actions';
 import { settle } from '../../../testing/settle';
-import { ACTION } from './action-dialog.spec';
+import { ACTION } from '../../../testing/action';
 
 async function setup(actions: readonly ActionItem[]) {
   const api = { forProduct: vi.fn(() => of(actions)) };

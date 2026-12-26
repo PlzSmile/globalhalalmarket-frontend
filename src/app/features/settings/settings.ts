@@ -11,13 +11,14 @@ import { BillingTab } from './billing-tab';
 import { ActivityTab } from './activity-tab';
 import { BrandingForm } from './branding-form';
 import { EmailTemplatesTab } from './email-templates-tab';
+import { QuestionsTab } from './questions-tab';
 import { AuthService } from '../../core/auth/auth.service';
 
-const TABS = ['profile', 'team', 'markets', 'reminders', 'billing', 'branding', 'emails', 'activity'] as const;
+const TABS = ['profile', 'team', 'markets', 'reminders', 'billing', 'branding', 'emails', 'questions', 'activity'] as const;
 
 @Component({
   selector: 'hs-settings',
-  imports: [MatTabsModule, ProfileTab, TeamTab, MarketsTab, RemindersTab, BillingTab, BrandingForm, EmailTemplatesTab, ActivityTab],
+  imports: [MatTabsModule, ProfileTab, TeamTab, MarketsTab, RemindersTab, BillingTab, BrandingForm, EmailTemplatesTab, QuestionsTab, ActivityTab],
   template: `
     <h1 class="page-title">Settings</h1>
     <mat-tab-group [selectedIndex]="tab()" (selectedIndexChange)="showTab($event)" mat-stretch-tabs="false" animationDuration="0ms">
@@ -31,6 +32,8 @@ const TABS = ['profile', 'team', 'markets', 'reminders', 'billing', 'branding', 
         <mat-tab label="Branding"><ng-template matTabContent><div class="settings-grid"><hs-branding-form /></div></ng-template></mat-tab>
         <!-- 12 Nov 2026: the supplier emails in the customer's own words (like Xero's email templates). -->
         <mat-tab label="Email templates"><ng-template matTabContent><hs-email-templates-tab /></ng-template></mat-tab>
+        <!-- 26 Dec 2026: the halal questions for suppliers and their answers. -->
+        <mat-tab label="Supplier questions"><ng-template matTabContent><hs-questions-tab /></ng-template></mat-tab>
         <mat-tab label="Activity"><ng-template matTabContent><hs-activity-tab /></ng-template></mat-tab>
       }
     </mat-tab-group>
@@ -53,7 +56,7 @@ export class Settings {
   protected readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  /** ?tab=profile|team|markets|reminders|billing|branding|emails|activity opens that tab (links from the dashboard and,
+  /** ?tab=profile|team|markets|reminders|billing|branding|emails|questions|activity opens that tab (links from the dashboard and,
    * since 22 Dec 2026, the sidebar, also while Settings is already open); anything else opens Profile. */
   protected readonly tab = toSignal(
     this.route.queryParamMap.pipe(map((p) => Math.max(0, TABS.indexOf(p.get('tab') as (typeof TABS)[number])))),

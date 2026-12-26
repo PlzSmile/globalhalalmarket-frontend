@@ -8,7 +8,7 @@ import { ActionsApi } from '../../core/api/actions-api';
 import { MarketsApi } from '../../core/api/markets-api';
 import { ActionItem } from '../../core/models/actions';
 import { settle } from '../../../testing/settle';
-import { ACTION } from './action-dialog.spec';
+import { ACTION } from '../../../testing/action';
 
 const page = (data: readonly ActionItem[]) => ({ data, meta: { current_page: 1, last_page: 1, per_page: 25, total: data.length } });
 

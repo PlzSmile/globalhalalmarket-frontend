@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
-import { HALAL_ANSWERS, SupplierQuestionnaire } from '../../core/models/questionnaires';
+import { SupplierQuestionnaire } from '../../core/models/questionnaires';
 import { ukDate } from '../../shared/format/uk-date';
 import { CertificateStatusBadge } from '../../shared/ui/certificate-status-badge';
 import { StatusBadge } from '../../shared/ui/status-badge';
@@ -9,7 +9,7 @@ import { RequestIngredients } from './request-ingredients';
 
 /**
  * 25 Dec 2026: the supplier's answers to the halal questions sent with an upload link. The latest answers are open,
- * earlier ones are folded. Each set names its request: supplier, ingredients and the certificates that came with it. "No" gets a Check tag; answers never change the red, amber and green of a product.
+ * earlier ones are folded. Each set names its request: supplier, ingredients and the certificates that came with it. An answer the customer marked (first "No") gets a Check tag; answers never change the red, amber and green of a product.
  */
 @Component({
   selector: 'hs-supplier-questions-card',
@@ -49,8 +49,8 @@ import { RequestIngredients } from './request-ingredients';
                 <li>
                   <span class="answers__question">{{ q.text }}</span>
                   <span class="answers__answer">
-                    <strong>{{ q.answer ? labels[q.answer] : '' }}</strong>
-                    @if (q.answer === 'no') { <hs-status-badge status="amber" label="Check" /> }
+                    <strong>{{ q.answer_label }}</strong>
+                    @if (q.check) { <hs-status-badge status="amber" label="Check" /> }
                   </span>
                   @if (q.comment) { <span class="answers__comment">{{ q.comment }}</span> }
                 </li>
@@ -77,10 +77,11 @@ import { RequestIngredients } from './request-ingredients';
     .cert a { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
     .cert + .cert { margin-top: var(--space-2); }
     @media (max-width: 1199px) { .cert a { display: inline-flex; align-items: center; min-height: var(--touch-target); } }
-    @media (max-width: 767px) { .about { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); } .about dd { margin-bottom: var(--space-2); } }
+    @media (max-width: 767px) { .about { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); } .about dd { margin-bottom: var(--space-2); } .about dd:last-child { margin-bottom: 0; } }
     .answers { list-style: none; margin: 0; padding: 0; }
-    .answers li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); padding-block: var(--space-2); border-top: 1px solid var(--color-success-border); }
+    .answers li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(45%); gap: var(--space-1) var(--space-3); padding-block: var(--space-2); border-top: 1px solid var(--color-success-border); }
     .answers__answer { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+    @media (max-width: 767px) { .answers li { grid-template-columns: minmax(0, 1fr); } .answers__answer { justify-content: flex-start; } }
     .answers__comment { grid-column: 1 / -1; color: var(--color-text-muted); overflow-wrap: anywhere; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,7 +90,6 @@ export class SupplierQuestionsCard {
   /** Newest first, as the API gives them. */
   readonly questionnaires = input.required<readonly SupplierQuestionnaire[]>();
   readonly supplierName = input.required<string>();
-  protected readonly labels = HALAL_ANSWERS;
   protected readonly date = (iso: string | null): string => (iso ? ukDate(iso) : '');
   protected readonly answered = computed(() => this.questionnaires().filter((q) => q.status === 'answered'));
   /** Only when the newest request is still without answers; older unanswered ones say nothing new. */

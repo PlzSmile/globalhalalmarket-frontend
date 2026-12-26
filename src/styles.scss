@@ -104,11 +104,15 @@ a { color: var(--color-link); }
 .subtle { color: var(--color-text-subtle); font-size: var(--text-sm); }
 .mono { font-family: var(--font-mono); font-size: max(0.92em, var(--text-sm)); }
 
-/* Phones feel like a mobile app (CLAUDE.md rule 3, docs/Design.md §6): 16px text, nothing below 14px,
+/* Phones feel like a mobile app (CLAUDE.md rule 3, docs/Design.md §6). Text sizes: see 26 Dec 2026 below;
    buttons keep Material's 14px label but are at least the touch-target height. */
 @media (max-width: 767px) {
   body { font-size: var(--text-base); }
-  html { --text-xs: var(--text-sm); --mat-form-field-subscript-text-size: var(--text-sm); }
+  /* 26 Dec 2026 (Bilal): smaller text on phones, like a mobile app: 14px text, 13px details, smaller headings.
+     Boxes to type in stay 16px (--text-input), or an iPhone zooms the page. :root, like tokens.css, so these win. */
+  :root { --text-xs: 0.8125rem; --text-sm: 0.8125rem; --text-base: 0.875rem; --text-lg: 1rem; --text-xl: 1.0625rem; --text-2xl: 1.25rem;
+    --text-input: 1rem; --mat-form-field-subscript-text-size: var(--text-sm); }
+  input, textarea, select { font-size: var(--text-input); }
   /* Buttons are drawn smaller (24 Dec 2026, Bilal), Material's invisible touch target keeps the 44px tap size.
      The main button of a form (Log in, Save) and the buttons beside it keep the full height.
      The repeated class wins over the components' own `.btn { min-height }`. */
@@ -145,7 +149,7 @@ a { color: var(--color-link); }
 
 /* ---------------------------------------------------------------- Compact desktop (3 Nov 2026 redesign)
    Large screens (>= 1200px, mouse) get a denser, smaller layout: 15px root (everything in rem shrinks with it),
-   Material density -2 and 36px controls. Phones and tablets keep 16px text and 44px touch targets (CLAUDE.md rule 3). */
+   Material density -2 and 36px controls. Tablets keep 16px text; phones and tablets keep 44px touch targets (CLAUDE.md rule 3). */
 @media (min-width: 1200px) {
   :root { --touch-target: 36px; --text-xs: 0.8rem; } /* :root, like tokens.css, so these win */
   html {
@@ -237,6 +241,7 @@ html.cdk-global-scrollblock { overflow-y: hidden; scrollbar-gutter: stable; }
     padding: 0; border: 0; min-height: 0; min-width: 0;
   }
   .hs-responsive-table .mat-mdc-cell[data-label]::before {
+    margin-inline-end: auto; /* the label left, everything else together on the right */
     content: attr(data-label); color: var(--color-text-subtle); font-size: var(--text-sm); font-weight: var(--weight-medium);
   }
   .hs-responsive-table .hs-cell--primary { display: block; }

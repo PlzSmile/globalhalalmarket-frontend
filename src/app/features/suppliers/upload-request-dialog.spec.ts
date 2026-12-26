@@ -13,6 +13,7 @@ import { EmailTemplatesApi } from '../../core/api/email-templates-api';
 import { SupplierDetail } from '../../core/models/catalogue';
 import { EmailTemplate } from '../../core/models/email-templates';
 import { SentUploadRequest } from '../../core/models/upload-requests';
+import { AuthService } from '../../core/auth/auth.service';
 import { settle } from '../../../testing/settle';
 import { PREVIEW_DELAY_MS } from '../../shared/ui/email-composer';
 
@@ -23,9 +24,10 @@ const SENT: SentUploadRequest = { id: 9, status: 'open', closed_reason: null, in
 const TEMPLATE: EmailTemplate = { kind: 'upload_request', label: 'Certificate request', subject: '[Your Company] asks for your halal certificates',
   message: 'Hello [Supplier Name],\n\n[Upload Link]', is_default: true, placeholders: ['Supplier Name', 'Upload Link'] };
 
-const STANDARD = [{ key: 'dedicated_line', text: 'Is this line only for halal?', ask: true }, { key: 'traceable', text: 'Can you trace each batch?', ask: true }];
+const OPTIONS = [{ label: 'Yes', check: false }, { label: 'No', check: true }];
+const STANDARD = [{ key: 'dedicated_line', text: 'Is this line only for halal?', ask: true, options: OPTIONS }, { key: 'traceable', text: 'Can you trace each batch?', ask: true, options: OPTIONS }];
 
-function setup(supplier: SupplierDetail = ACME, send = vi.fn(() => of(SENT)), hasOpenLink = false) {
+function setup(supplier: SupplierDetail = ACME, send = vi.fn(() => of(SENT)), hasOpenLink = false, manager = true) {
   const snackBar = { open: vi.fn() };
   const updateSize = vi.fn();
   const halalQuestions = vi.fn(() => of({ questions: STANDARD, standard: STANDARD }));
@@ -36,6 +38,7 @@ function setup(supplier: SupplierDetail = ACME, send = vi.fn(() => of(SENT)), ha
       { provide: MAT_DIALOG_DATA, useValue: { supplier, hasOpenLink } },
       { provide: MatDialogRef, useValue: { close: vi.fn(), updateSize } },
       { provide: UploadRequestsApi, useValue: { send, halalQuestions } },
+      { provide: AuthService, useValue: { canManageTeam: () => manager } },
       { provide: EmailTemplatesApi, useValue: { list: () => of([TEMPLATE]), preview } },
       { provide: MatSnackBar, useValue: snackBar },
       { provide: Clipboard, useValue: clipboard },
@@ -137,15 +140,23 @@ describe('UploadRequestDialog (Send email)', () => {
     type(2, 'Do you train your staff?');
     await dialog['submit'](true);
     expect(send).toHaveBeenCalledWith(5, expect.objectContaining({ questions: [
-      { key: 'dedicated_line', text: 'Is line 4 only for halal?', ask: true }, { key: 'traceable', text: 'Can you trace each batch?', ask: false },
-      { key: null, text: 'Do you train your staff?', ask: true }] }));
+      { key: 'dedicated_line', text: 'Is line 4 only for halal?', ask: true, options: OPTIONS }, { key: 'traceable', text: 'Can you trace each batch?', ask: false, options: OPTIONS },
+      { key: null, text: 'Do you train your staff?', ask: true, options: OPTIONS }] }));
+  });
+
+  it('tells a member that changed questions are for this request only', async () => {
+    const { fixture, dialog, el } = setup(ACME, undefined, false, false);
+    await settle(fixture);
+    await dialog['toggleQuestions'](true);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Your changes are for this request only.');
   });
 
   it('removes own questions, goes back to the standard ones and checks how many are asked', async () => {
     const { fixture, dialog, send, el } = setup();
     await settle(fixture);
     await dialog['toggleQuestions'](true);
-    dialog['questions'].set([...STANDARD, { key: 'own_1', text: 'Mine?', ask: true }]);
+    dialog['questions'].set([...STANDARD, { key: 'own_1', text: 'Mine?', ask: true, options: OPTIONS }]);
     fixture.detectChanges();
     expect(el.querySelectorAll('[data-test^="remove-question"]')).toHaveLength(1);
     (el.querySelector('[data-test="remove-question-2"]') as HTMLButtonElement).click();
@@ -158,7 +169,7 @@ describe('UploadRequestDialog (Send email)', () => {
     (el.querySelector('[data-test="standard-questions"]') as HTMLButtonElement).click();
     expect(dialog['questions']()).toEqual(STANDARD);
 
-    dialog['questions'].set(Array.from({ length: 11 }, (_, i) => ({ key: null, text: `Question ${i}?`, ask: true })));
+    dialog['questions'].set(Array.from({ length: 11 }, (_, i) => ({ key: null, text: `Question ${i}?`, ask: true, options: OPTIONS })));
     await dialog['submit'](true);
     expect(dialog['formError']()).toBe('Ask at most 10 questions at once.');
     expect(send).not.toHaveBeenCalled();

@@ -32,11 +32,13 @@ describe('Settings', () => {
   });
 
   it('opens Activity for ?tab=activity (Phase 7)', () => {
-    expect(initialTab('activity')).toBe(7); // after Branding and Email templates (12 Nov 2026)
+    expect(initialTab('activity')).toBe(8); // after Branding, Email templates and Supplier questions
     TestBed.resetTestingModule();
     expect(initialTab('branding')).toBe(5);
     TestBed.resetTestingModule();
     expect(initialTab('emails')).toBe(6);
+    TestBed.resetTestingModule();
+    expect(initialTab('questions')).toBe(7);
   });
 
   it('follows ?tab= while Settings is open (sidebar sub-options, 22 Dec 2026)', () => {
