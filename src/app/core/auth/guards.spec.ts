@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRouteSnapshot, RedirectCommand, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { authGuard, guestGuard, setupGuard, unverifiedGuard } from './guards';
 import { AuthService } from './auth.service';
@@ -20,7 +21,31 @@ function setup(user: CurrentUser | null): Router {
 const run = (guard: typeof authGuard, url = '/settings') =>
   TestBed.runInInjectionContext(() => guard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot)) as Promise<boolean | UrlTree>;
 
+function setupFailing(error: unknown): Router {
+  const router = setup(null);
+  TestBed.inject(AuthService).ensureLoaded = vi.fn().mockRejectedValue(error);
+  return router;
+}
+
 describe('guards', () => {
+  // 27 Dec 2026: only a real "not logged in" (401, a null user) may lead to the login page.
+  it('a busy or unreachable server shows the unavailable page and keeps the address, never the login page', async () => {
+    for (const [status, address] of [[429, '/unavailable?reason=busy&returnUrl=%2Fsuppliers%2F7'], [503, '/unavailable?returnUrl=%2Fsuppliers%2F7'], [0, '/unavailable?returnUrl=%2Fsuppliers%2F7']] as const) {
+      for (const guard of [authGuard, setupGuard, unverifiedGuard]) {
+        const router = setupFailing(new HttpErrorResponse({ status }));
+        const answer = (await run(guard, '/suppliers/7')) as unknown as RedirectCommand;
+        expect(answer).toBeInstanceOf(RedirectCommand);
+        expect(router.serializeUrl(answer.redirectTo)).toBe(address);
+        expect(answer.navigationBehaviorOptions?.skipLocationChange).toBe(true);
+      }
+    }
+  });
+
+  it('the login page still opens when the server cannot answer', async () => {
+    setupFailing(new HttpErrorResponse({ status: 503 }));
+    expect(await run(guestGuard, '/login')).toBe(true);
+  });
+
   it('authGuard sends guests to login with a return URL', async () => {
     const router = setup(null);
     expect(router.serializeUrl((await run(authGuard)) as UrlTree)).toBe('/login?returnUrl=%2Fsettings');

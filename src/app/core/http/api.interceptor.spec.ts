@@ -94,6 +94,15 @@ describe('apiInterceptor', () => {
     expect(failed).toBe(true);
   });
 
+  it('stays quiet when the check of who is logged in fails: the try again page says it', async () => {
+    for (const status of [429, 503]) {
+      http.get('/api/v1/me').subscribe({ error: () => undefined });
+      backend.expectOne('/api/v1/me').flush({}, { status, statusText: 'x' });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(snackBar.open).not.toHaveBeenCalled();
+  });
+
   it('explains rate limits and server errors in a snackbar', async () => {
     http.get('/api/v1/team').subscribe({ error: () => undefined });
     backend.expectOne('/api/v1/team').flush({}, { status: 429, statusText: 'Too Many Requests' });

@@ -74,6 +74,8 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       // Loaded on first use: keeps the dialog out of the first download.
       void Promise.all([import('@angular/material/dialog'), import('../../shared/ui/plan-limit-dialog')])
         .then(([{ MatDialog }, { PlanLimitDialog }]) => injector.get(MatDialog).open(PlanLimitDialog, { data, maxWidth: '32rem' }));
+    } else if (isMeCheck) {
+      // No pop-up: the guards open the "try again" page, which says the same (27 Dec 2026).
     } else if (error.status === 429) {
       notify('Too many attempts. Please wait a minute and try again.');
     } else if (error.status === 0 || error.status >= 500) {

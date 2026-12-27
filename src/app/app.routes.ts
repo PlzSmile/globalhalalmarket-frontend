@@ -16,6 +16,8 @@ export const routes: Routes = [
       { path: 'forgot-password', title: 'Forgot password · Global Halal Market', canActivate: [guestGuard], loadComponent: () => import('./features/auth/forgot-password/forgot-password').then((m) => m.ForgotPassword) },
       { path: 'reset-password', title: 'New password · Global Halal Market', canActivate: [guestGuard], loadComponent: () => import('./features/auth/reset-password/reset-password').then((m) => m.ResetPassword) },
       { path: 'verify-email', title: 'Verify your email · Global Halal Market', canActivate: [unverifiedGuard], loadComponent: () => import('./features/auth/verify-email/verify-email').then((m) => m.VerifyEmail) },
+      // 27 Dec 2026: the guards open this one when the server cannot answer (the address stays the wanted page).
+      { path: 'unavailable', title: 'Please try again · Global Halal Market', loadComponent: () => import('./features/auth/unavailable/unavailable').then((m) => m.Unavailable) },
       { path: 'invitation/:token', title: 'Accept invitation · Global Halal Market', loadComponent: () => import('./features/auth/accept-invitation/accept-invitation').then((m) => m.AcceptInvitation) },
     ],
   },
