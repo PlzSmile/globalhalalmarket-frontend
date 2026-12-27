@@ -48,6 +48,6 @@ export class RequestIngredients {
       const other = this.otherTypes().length ? ` You asked for: ${this.type()}. The supplier sent: ${this.otherTypes().join(', ')}.` : '';
       return (received > 0 ? `Certificates received for ${received} of ${total} ingredients. Still missing: ${names}.` : `No ${this.type()} certificate yet for: ${names}.`) + other;
     }
-    return total > 0 && received === total ? (total === 1 ? 'Certificate received.' : `Certificates received for all ${total} ingredients.`) : null;
+    return total > 0 && received === total ? (total === 1 ? (this.type() === 'halal' ? 'Certificate received.' : `${this.type()} certificate received.`) : `Certificates received for all ${total} ingredients.`) : null;
   });
 }

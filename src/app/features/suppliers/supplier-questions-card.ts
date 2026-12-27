@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { SupplierQuestionnaire } from '../../core/models/questionnaires';
@@ -13,7 +15,7 @@ import { RequestIngredients } from './request-ingredients';
  */
 @Component({
   selector: 'hs-supplier-questions-card',
-  imports: [RouterLink, MatCardModule, CertificateStatusBadge, RequestIngredients, StatusBadge],
+  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, CertificateStatusBadge, RequestIngredients, StatusBadge],
   template: `
     <mat-card appearance="outlined" class="hs-card received" data-test="supplier-questions">
       <mat-card-header><mat-card-title><h2 class="card-title">Received from Supplier</h2></mat-card-title><mat-card-subtitle>{{ supplierName() }}</mat-card-subtitle></mat-card-header>
@@ -44,7 +46,20 @@ import { RequestIngredients } from './request-ingredients';
                 } @empty { None with this link yet }
               </dd>
             </dl>
-            @if (set.followed_up; as done) { <p class="notice" data-test="followed-up">Followed up {{ date(done.at) }}{{ done.by ? ' by ' + done.by : '' }}</p> }
+            @if (set.followed_up; as done) {
+              <div class="follow" data-test="followed-up">
+                <div class="follow__text">
+                  <strong>Followed up {{ date(done.at) }}{{ done.by ? ' by ' + done.by : '' }}</strong>
+                  @if (done.note) { <span class="follow__note">{{ done.note }}</span> }
+                </div>
+                <button mat-stroked-button type="button" class="btn" (click)="editNote.emit(set)" [disabled]="busy()" data-test="edit-note"><mat-icon svgIcon="edit" /> {{ done.note ? 'Edit comment' : 'Add comment' }}</button>
+              </div>
+            } @else if (checks(set); as count) {
+              <div class="follow follow--open" data-test="to-follow-up">
+                <span class="follow__text">{{ count === 1 ? '1 point' : count + ' points' }} to check with the supplier</span>
+                <button mat-flat-button type="button" class="btn" (click)="followUp.emit()" [disabled]="busy()" data-test="received-follow-up">Follow up</button>
+              </div>
+            }
             <ul class="answers">
               @for (q of set.questions; track q.key) {
                 <li>
@@ -79,6 +94,11 @@ import { RequestIngredients } from './request-ingredients';
     .cert + .cert { margin-top: var(--space-2); }
     @media (max-width: 1199px) { .cert a { display: inline-flex; align-items: center; min-height: var(--touch-target); } }
     @media (max-width: 767px) { .about { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); } .about dd { margin-bottom: var(--space-2); } .about dd:last-child { margin-bottom: 0; } }
+    .follow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-success-border); border-radius: var(--radius-card); background: var(--color-surface); }
+    .follow--open { border-color: var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-fg); font-weight: var(--weight-semibold); }
+    .follow__text { display: grid; gap: var(--space-half); flex: 1 1 12rem; min-width: 0; }
+    .follow__note { white-space: pre-line; overflow-wrap: anywhere; }
+    .btn { min-height: var(--touch-target); }
     .answers { list-style: none; margin: 0; padding: 0; }
     .answers li { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(45%); gap: var(--space-1) var(--space-3); padding-block: var(--space-2); border-top: 1px solid var(--color-success-border); }
     .answers__answer { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
@@ -91,6 +111,10 @@ export class SupplierQuestionsCard {
   /** Newest first, as the API gives them. */
   readonly questionnaires = input.required<readonly SupplierQuestionnaire[]>();
   readonly supplierName = input.required<string>();
+  readonly busy = input(false);
+  readonly followUp = output<void>();
+  readonly editNote = output<SupplierQuestionnaire>();
+  protected readonly checks = (set: SupplierQuestionnaire): number => set.questions.filter((q) => q.check).length;
   protected readonly date = (iso: string | null): string => (iso ? ukDate(iso) : '');
   protected readonly answered = computed(() => this.questionnaires().filter((q) => q.status === 'answered'));
   /** Only when the newest request is still without answers; older unanswered ones say nothing new. */

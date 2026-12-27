@@ -15,15 +15,18 @@ describe('SupplierScorecardCard', () => {
     const { el } = render(SCORECARD);
     expect(el.textContent).toContain('Needs attention');
     expect(el.textContent).toContain('No reply to your request for 9 days');
-    expect(el.textContent).toContain('3 valid · 1 expiring · 0 expired · 0 missing');
-    expect(el.textContent).not.toContain('waiting for review');
+    expect([...el.querySelectorAll('.count')].map((c) => c.textContent?.trim())).toEqual(['Valid3', 'Expiring1', 'Expired0', 'Missing0']);
+    expect(el.querySelectorAll('.count--success, .count--warning, .count--danger')).toHaveLength(2); // no colour for a zero
+    expect(el.textContent).not.toContain('waiting for your review');
+    expect(el.querySelector('[data-test="scorecard-reasons"]')?.textContent).not.toContain('to check'); // it has its own line
+    expect(el.textContent).toContain('1 answer to check with the supplier');
     expect(el.textContent).toContain('4 days (5 replies)');
   });
 
-  it('has the followed up button only when there are answers to check', () => {
+  it('has the follow up button only when there are answers to check', () => {
     const { fixture, el } = render(SCORECARD);
     let pressed = 0;
-    fixture.componentInstance.followedUp.subscribe(() => pressed++);
+    fixture.componentInstance.followUp.subscribe(() => pressed++);
     (el.querySelector('[data-test="follow-up"]') as HTMLButtonElement).click();
     expect(pressed).toBe(1);
     expect(render({ ...SCORECARD, answers_to_check: 0, check_request_ids: [] }).el.querySelector('[data-test="follow-up"]')).toBeNull();

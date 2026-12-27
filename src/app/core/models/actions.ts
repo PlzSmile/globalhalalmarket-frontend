@@ -25,7 +25,7 @@ export interface ActionItem {
   readonly closed_label: string | null;
 }
 
-export interface ActionSummary { readonly open: number; readonly overdue: number; readonly mine: number; }
+export interface ActionSummary { readonly open: number; readonly overdue: number; readonly mine: number; /** Suppliers with answers to follow up (27 Dec 2026). */ readonly follow_ups?: number; }
 
 export interface ActionQuery {
   readonly state: ActionState;

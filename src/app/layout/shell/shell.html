@@ -39,7 +39,10 @@
             <span matListItemMeta class="hs-count-badge" data-test="actions-badge" [attr.aria-label]="actionsMine() + ' open actions are yours'">{{ actionsMine() }}</span>
           }
         </a>
-        <!-- 22 Dec 2026 (Bilal): sub-options with counts under Certificates only -->
+        @if (item.path === 'suppliers' && !slim()) {
+          <hs-supplier-subnav [url]="url()" [count]="followUps()" (navigated)="afterNavigate()" />
+        }
+        <!-- 22 Dec 2026 (Bilal): sub-options with counts under Certificates -->
         @if (item.path === 'certificates' && !slim()) {
           <hs-cert-subnav [url]="url()" (navigated)="afterNavigate()" />
         }

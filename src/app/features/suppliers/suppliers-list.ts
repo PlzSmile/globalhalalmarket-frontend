@@ -47,6 +47,8 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
         @if (auth.canManageTeam()) {
           <a mat-stroked-button routerLink="/import" class="btn" data-test="import-csv">Import CSV</a>
         }
+        <!-- 27 Dec 2026: also here, because the slim sidebar has no sub-options -->
+        <a mat-stroked-button routerLink="/suppliers/follow-ups" class="btn" data-test="follow-ups-link">Follow-ups{{ followUps() ? ' (' + followUps() + ')' : '' }}</a>
         <button mat-flat-button type="button" class="btn" (click)="add()" data-test="add-supplier"><mat-icon svgIcon="plus" /> Add supplier</button>
       </div>
     </header>
@@ -189,6 +191,7 @@ export class SuppliersList implements OnInit {
   protected readonly query = signal<Query>({ search: '', page: 1, standing: null });
   protected readonly viewOf = (status: SupplierStanding): (typeof STANDINGS)[SupplierStanding] => STANDINGS[status];
   /** Kept while the next page loads, so the filter does not jump away. */
+  protected readonly followUps = signal(0);
   protected readonly counts = signal<SupplierPage['standings'] | null>(null);
   protected readonly state = signal<State>({ kind: 'loading' });
   protected readonly liveRefresh = onLiveChange(() => void this.load(true));
@@ -229,6 +232,7 @@ export class SuppliersList implements OnInit {
       if (request === this.latestRequest) {
         this.state.set({ kind: 'ready', page: result });
         this.counts.set(result.standings ?? null);
+        this.followUps.set(result.follow_ups ?? 0);
       }
     } catch {
       if (request === this.latestRequest && !(silent && this.state().kind === 'ready')) {

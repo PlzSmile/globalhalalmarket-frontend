@@ -82,7 +82,7 @@ const SENT_WIDTH = '440px';
                 <mat-select [value]="certificateType()" (selectionChange)="certificateType.set($event.value)" data-test="certificate-type">
                   @for (type of certificateTypes; track type.value) { <mat-option [value]="type.value">{{ type.label }}</mat-option> }
                 </mat-select>
-                <mat-hint>The supplier can only send this type.</mat-hint>
+                <mat-hint>The supplier can only send this type.{{ certificateType() === 'halal' ? '' : ' You still need a halal certificate too.' }}</mat-hint>
               </mat-form-field>
               <fieldset class="ingredients">
                 <legend class="field-label">Ingredients that need a certificate</legend>

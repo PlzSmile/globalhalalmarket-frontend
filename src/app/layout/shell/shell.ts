@@ -23,6 +23,7 @@ import { AccessBanner } from '../../shared/ui/access-banner';
 import { LiveChanges } from '../../core/live/live-changes';
 import { HowToUseTab } from '../../shared/ui/how-to-use';
 import { CertSubnav } from './cert-subnav';
+import { SupplierSubnav } from './supplier-subnav';
 import { ActionsApi } from '../../core/api/actions-api';
 
 interface NavItem {
@@ -55,7 +56,7 @@ function readSlim(): boolean {
   selector: 'hs-shell',
   imports: [
     RouterOutlet, RouterLink,
-    MatSidenavModule, MatToolbarModule, MatListModule, MatIconModule, MatButtonModule, MatMenuModule, MatTooltipModule, Logo, NotificationsBell, AccessBanner, CompanySwitcher, HowToUseTab, CertSubnav,
+    MatSidenavModule, MatToolbarModule, MatListModule, MatIconModule, MatButtonModule, MatMenuModule, MatTooltipModule, Logo, NotificationsBell, AccessBanner, CompanySwitcher, HowToUseTab, CertSubnav, SupplierSubnav,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
@@ -81,6 +82,8 @@ export class Shell {
   protected readonly overlayOpen = signal(false);
   /** 21 Dec 2026: open actions assigned to me (badge on the Actions item). */
   protected readonly actionsMine = signal(0);
+  /** 27 Dec 2026: suppliers to follow up (badge under Suppliers). */
+  protected readonly followUps = signal(0);
   private readonly actionsApi = inject(ActionsApi);
   protected readonly slim = computed(() => {
     if (this.isSmall()) return false; // the phone menu is always the full sidebar
@@ -109,11 +112,11 @@ export class Shell {
     const path = this.url().split(/[?#]/)[0];
     return this.nav.findIndex((item) => path === `/${item.path}` || path.startsWith(`/${item.path}/`));
   });
-  /** The pill's place: 50px per item, plus the Certificates sub-options for the items below them (full sidebar only). */
+  /** The pill's place: 50px per item, plus the Suppliers and Certificates sub-options for the items below them (full sidebar only). */
   protected readonly pillMove = computed(() => {
     const i = this.activeIndex();
-    const below = !this.slim() && i > this.nav.findIndex((item) => item.path === 'certificates');
-    return `translateY(calc(${i * 50}px${below ? ' + var(--cert-sub-h)' : ''}))`;
+    const below = (path: string): boolean => !this.slim() && i > this.nav.findIndex((item) => item.path === path);
+    return `translateY(calc(${i * 50}px${below('suppliers') ? ' + var(--supplier-sub-h)' : ''}${below('certificates') ? ' + var(--cert-sub-h)' : ''}))`;
   });
 
   constructor() {
@@ -144,7 +147,9 @@ export class Shell {
 
   private async refreshActions(): Promise<void> {
     try {
-      this.actionsMine.set((await firstValueFrom(this.actionsApi.summary())).mine);
+      const counts = await firstValueFrom(this.actionsApi.summary());
+      this.actionsMine.set(counts.mine);
+      this.followUps.set(counts.follow_ups ?? 0);
     } catch {
       // the badge is a convenience: keep the last number
     }

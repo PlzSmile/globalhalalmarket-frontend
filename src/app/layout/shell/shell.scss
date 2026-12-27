@@ -8,6 +8,7 @@
   --rail-slim: 64px;
   --rail-w: var(--rail-full);
   --cert-sub-h: calc(3 * var(--touch-target) + 4px + var(--space-2)); /* cert-subnav.ts: 3 links, 2px gaps, margin */
+  --supplier-sub-h: calc(var(--touch-target) + var(--space-2)); /* supplier-subnav.ts: 1 link, margin */
   --item-h: 48px;           /* list item height; the pill moves by item + 2px gap = 50px (shell.html) */
   min-height: 100dvh;
   background: var(--color-app-bg); /* one plain light colour (Bilal, 3 Nov 2026) */

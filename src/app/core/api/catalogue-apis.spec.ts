@@ -54,8 +54,10 @@ describe('catalogue APIs', () => {
     const api = TestBed.inject(SuppliersApi);
     api.list('ac', 2, 'at_risk').subscribe();
     backend.expectOne('/api/v1/suppliers?page=2&search=ac&standing=at_risk').flush({ data: [], meta: {} });
-    api.followUp(5, [21], '2026-12-20T10:00:00+00:00').subscribe();
-    expect(backend.expectOne({ method: 'POST', url: '/api/v1/suppliers/5/followed-up' }).request.body).toEqual({ request_ids: [21], answered_until: '2026-12-20T10:00:00+00:00' });
+    api.followUp(5, [21], '2026-12-20T10:00:00+00:00', 'Agreed').subscribe();
+    expect(backend.expectOne({ method: 'POST', url: '/api/v1/suppliers/5/followed-up' }).request.body).toEqual({ request_ids: [21], answered_until: '2026-12-20T10:00:00+00:00', note: 'Agreed' });
+    api.saveFollowUpNote(5, 21, null).subscribe();
+    expect(backend.expectOne({ method: 'PUT', url: '/api/v1/suppliers/5/upload-requests/21/follow-up-note' }).request.body).toEqual({ note: null });
   });
 
   it('loads countries once', () => {

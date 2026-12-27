@@ -1,70 +1,92 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatIconModule } from '@angular/material/icon';
 import { STANDINGS, SupplierScorecard } from '../../core/models/scorecard';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
 const SHOWN = 3;
+/** It has its own line with the button. */
+const CHECK_REASON = /^\d+ answers? to check$/;
 
 /** 26 Dec 2026 (approved by Bilal): how this supplier is doing. Only the customer sees it, never the supplier. */
 @Component({
   selector: 'hs-supplier-scorecard-card',
-  imports: [MatButtonModule, MatCardModule, StatusBadge],
+  imports: [MatButtonModule, MatCardModule, MatIconModule, StatusBadge],
   template: `
     @let c = scorecard();
     <mat-card appearance="outlined" class="hs-card" data-test="supplier-scorecard">
-      <mat-card-content>
+      <mat-card-content class="body">
         <div class="head">
           <h2 class="card-title">Scorecard</h2>
           @if (view().colour; as colour) { <hs-status-badge [status]="colour" [label]="view().label" /> } @else { <span class="muted">{{ view().label }}</span> }
         </div>
-        @if (c.reasons.length) {
-          <ul class="reasons" data-test="scorecard-reasons">
-            @for (reason of reasons(); track reason) { <li>{{ reason }}</li> }
-            @if (hidden(); as more) { <li class="muted">and {{ more }} more</li> }
-          </ul>
-        } @else {
-          <p class="muted reasons">{{ c.standing === 'good' ? 'Nothing to do for this supplier now.' : 'Add the ingredients it supplies to see how it is doing.' }}</p>
-        }
-        <dl class="facts">
-          @for (fact of facts(); track fact.label) { <div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div> }
-          @if (c.answers_to_check) {
-            <div class="checks"><dt>Answers to check</dt><dd>{{ c.answers_to_check }}
-              <button mat-stroked-button type="button" class="btn" (click)="followedUp.emit()" [disabled]="busy()" data-test="follow-up">Mark as followed up</button></dd></div>
+        <!-- 27 Dec 2026 (Bilal): the numbers as four boxes; a colour only where there is something. -->
+        <dl class="counts" aria-label="Halal certificates">
+          @for (count of counts(); track count.label) {
+            <div class="count" [class]="count.value ? 'count--' + count.tone : ''"><dt>{{ count.label }}</dt><dd>{{ count.value }}</dd></div>
           }
         </dl>
+        @if (reasons().length) {
+          <ul class="lines" data-test="scorecard-reasons">
+            @for (reason of reasons(); track reason) { <li class="line"><mat-icon svgIcon="alert" class="line__alert" aria-hidden="true" /><span>{{ reason }}</span></li> }
+            @if (hidden(); as more) { <li class="line muted">and {{ more }} more</li> }
+          </ul>
+        } @else if (!c.answers_to_check) {
+          <p class="line muted">{{ c.standing === 'good' ? 'Nothing to do for this supplier now.' : 'Add the ingredients it supplies to see how it is doing.' }}</p>
+        }
+        @if (c.certificates.waiting; as waiting) { <p class="line muted"><mat-icon svgIcon="clock" aria-hidden="true" /><span>{{ waiting }} waiting for your review</span></p> }
+        @if (reply(); as text) { <p class="line muted"><mat-icon svgIcon="mail" aria-hidden="true" /><span>Usually replies in {{ text }}</span></p> }
+        @if (c.answers_to_check; as checks) {
+          <div class="follow">
+            <p class="line"><mat-icon svgIcon="alert" class="line__alert" aria-hidden="true" /><span>{{ checks === 1 ? '1 answer' : checks + ' answers' }} to check with the supplier</span></p>
+            <button mat-flat-button type="button" class="btn" (click)="followUp.emit()" [disabled]="busy()" data-test="follow-up">Follow up</button>
+          </div>
+        }
       </mat-card-content>
     </mat-card>
   `,
   styles: `
+    .body { display: grid; gap: var(--space-3); }
     .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
     .card-title { margin: 0; font-size: var(--text-lg); }
-    .reasons { margin: var(--space-2) 0 0; }
-    ul.reasons { padding-inline-start: var(--space-5); overflow-wrap: anywhere; }
-    .facts { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
-    .facts dt { font-size: var(--text-sm); color: var(--color-text-muted); }
-    .facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; }
+    .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+    .count { display: flex; flex-direction: column-reverse; align-items: center; padding: var(--space-2) var(--space-1); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface-muted); color: var(--color-text-muted); }
+    .count dt { font-size: var(--text-sm); }
+    .count dd { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); line-height: 1.3; }
+    .count--success { border-color: var(--color-success-border); background: var(--color-success-bg); color: var(--color-success-fg); }
+    .count--warning { border-color: var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-fg); }
+    .count--danger { border-color: var(--color-danger-border); background: var(--color-danger-bg); color: var(--color-danger-fg); }
+    .lines { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+    .line { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; margin: 0; overflow-wrap: anywhere; }
+    .line span { min-width: 0; }
+    .line mat-icon { flex: none; width: 20px; height: 20px; }
+    .line__alert { color: var(--color-warning-fg); }
+    .follow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
     .btn { min-height: var(--touch-target); }
-    @media (max-width: 767px) { .facts { display: grid; } }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SupplierScorecardCard {
   readonly scorecard = input.required<SupplierScorecard>();
   readonly busy = input(false);
-  readonly followedUp = output<void>();
+  readonly followUp = output<void>();
 
   protected readonly view = computed(() => STANDINGS[this.scorecard().standing]);
-  protected readonly reasons = computed(() => this.scorecard().reasons.slice(0, SHOWN));
-  protected readonly hidden = computed(() => Math.max(0, this.scorecard().reasons.length - SHOWN));
-  protected readonly facts = computed(() => {
-    const { certificates: c, reply_days: days, replies } = this.scorecard();
-    const facts = [{ label: 'Halal certificates', value: [
-      `${c.valid} valid`, `${c.expiring} expiring`, `${c.expired} expired`, `${c.missing} missing`, ...(c.waiting ? [`${c.waiting} waiting for review`] : []),
-    ].join(' · ') }];
-    if (days !== null) {
-      facts.push({ label: 'Usually replies in', value: `${days === 0 ? 'less than a day' : days === 1 ? '1 day' : days + ' days'} (${replies} replies)` });
-    }
-    return facts;
+  private readonly allReasons = computed(() => this.scorecard().reasons.filter((reason) => !CHECK_REASON.test(reason)));
+  protected readonly reasons = computed(() => this.allReasons().slice(0, SHOWN));
+  protected readonly hidden = computed(() => Math.max(0, this.allReasons().length - SHOWN));
+  protected readonly counts = computed(() => {
+    const c = this.scorecard().certificates;
+    return [
+      { label: 'Valid', value: c.valid, tone: 'success' },
+      { label: 'Expiring', value: c.expiring, tone: 'warning' },
+      { label: 'Expired', value: c.expired, tone: 'danger' },
+      { label: 'Missing', value: c.missing, tone: 'warning' },
+    ];
+  });
+  protected readonly reply = computed(() => {
+    const { reply_days: days, replies } = this.scorecard();
+    return days === null ? null : `${days === 0 ? 'less than a day' : days === 1 ? '1 day' : days + ' days'} (${replies} replies)`;
   });
 }

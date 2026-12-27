@@ -68,15 +68,21 @@ describe('SupplierDetailPage', () => {
     expect(some.el.querySelector('[data-test="supplier-questions"]')?.textContent).toContain('Waiting for the supplier');
   });
 
-  it('shows the scorecard and marks only the answers on screen as followed up (26 Dec 2026)', async () => {
-    const { fixture, el, suppliers, snackBar } = setup();
+  it('opens one window with the points on screen to follow up, from both cards (27 Dec 2026)', async () => {
+    const answered = { id: 21, status: 'answered', asked_at: '2026-12-19T10:00:00Z', answered_at: '2026-12-20T10:00:00Z', questions: [{ key: 'a', text: 'Records?', answer: 'no', answer_label: 'No', check: true, comment: null }], requested_by: null, ingredients: [], type: 'halal', other_types: [], certificates: [] };
+    const { fixture, el, suppliers, uploads, snackBar } = setup({}, { questionnaires: vi.fn(() => of([answered])) });
+    const dialog = TestBed.inject(MatDialog) as unknown as { open: ReturnType<typeof vi.fn> };
+    const last = () => (dialog.open.mock.calls.at(-1) as [unknown, { data: unknown }])[1].data;
     await settle(fixture);
     expect(el.querySelector('[data-test="supplier-scorecard"]')?.textContent).toContain('Needs attention');
     (el.querySelector('[data-test="follow-up"]') as HTMLButtonElement).click();
     await settle(fixture);
-    expect(suppliers.followUp).toHaveBeenCalledWith(5, [21], '2026-12-20T10:00:00+00:00');
-    expect(el.querySelector('[data-test="supplier-scorecard"]')?.textContent).toContain('Good');
-    expect(snackBar.open).toHaveBeenCalled();
+    expect(last()).toEqual({ supplier: { id: 5, name: 'Acme Gelatin' }, sets: [answered], mark: { requestIds: [21], until: '2026-12-20T10:00:00+00:00' } });
+    expect(suppliers.scorecard).toHaveBeenCalledTimes(2); // saved: the label is read again
+    expect(uploads.questionnaires).toHaveBeenCalledTimes(2);
+    expect(snackBar.open).toHaveBeenCalledWith('Marked as followed up.', 'Close', { duration: 4000 });
+    (el.querySelector('[data-test="received-follow-up"]') as HTMLButtonElement).click();
+    expect(last()).toEqual({ supplier: { id: 5, name: 'Acme Gelatin' }, sets: [answered], mark: { requestIds: [21], until: '2026-12-20T10:00:00Z' } });
   });
 
   it('works without the scorecard when it cannot be loaded', async () => {
@@ -117,6 +123,8 @@ describe('SupplierDetailPage', () => {
   it('says which requested ingredients got no certificate and asks only for those (Bilal, 25 Dec 2026)', async () => {
     const partial = (status: 'open' | 'closed'): UploadRequestItem => ({ ...REQUESTS[0], status, closed_reason: status === 'closed' ? 'finished' : null, ingredients: [{ id: 3, name: 'Beef extract', received: true }, { id: 4, name: 'Chilli powder', received: false }] });
     const { fixture, el } = setup({}, { list: vi.fn(() => of([partial('closed'), REQUESTS[1]])) });
+    await settle(fixture);
+    (el.querySelector('[data-test="expand-requests"]') as HTMLButtonElement).click();
     await settle(fixture);
     const messages = [...el.querySelectorAll('[data-test="ingredients-received"]')].map((e) => e.textContent);
     expect(messages).toEqual(['Certificates received for 1 of 2 ingredients. Still missing: Chilli powder.']); // nothing about a request without uploads
@@ -177,6 +185,14 @@ describe('SupplierDetailPage', () => {
     await settle(fixture);
     expect(el.querySelector('[data-test="upload-links"]')).toBeNull(); // 4 Nov 2026: no separate card
     const card = el.querySelector('[data-test="supplier-certificates"] [data-test="upload-requests"]') as HTMLElement;
+    // 27 Dec 2026 (Bilal): only the newest; Expand shows the earlier ones.
+    const expand = el.querySelector('[data-test="expand-requests"]') as HTMLButtonElement;
+    expect(card.querySelectorAll('.link-row')).toHaveLength(1);
+    expect([expand.textContent?.trim(), expand.getAttribute('aria-expanded')]).toEqual(['Expand (1 earlier)', 'false']);
+    expand.click();
+    await settle(fixture);
+    expect([expand.textContent?.trim(), expand.getAttribute('aria-expanded')]).toEqual(['Collapse', 'true']);
+    expect(card.querySelectorAll('.link-row')).toHaveLength(2);
     expect(card.textContent).toContain('Link active: waiting for the supplier');
     expect(card.querySelector('[data-test="email-2"]')?.textContent).toContain('Emailed to q@acme.test · 29 Sep 2026');
     expect(card.querySelector('[data-test="email-1"]')?.textContent).toContain('Email to q@acme.test failed');
@@ -221,6 +237,10 @@ describe('SupplierDetailPage', () => {
     expect((await step({}))?.textContent).toContain('Waiting for the supplier');
     expect((await step(counts(1), none))?.querySelector('[data-test="next-request"]')).not.toBeNull();
     expect(await step(counts(0), none)).toBeNull();
+    // 27 Dec 2026 (Bilal): an approved IFS Food certificate, so say why something is still asked for.
+    const only = { scorecard: vi.fn(() => of({ ...SCORECARD, certificates: { valid: 0, expiring: 0, expired: 0, missing: 1, waiting: 0 } })) };
+    const ifs = await step({ ...only, get: vi.fn(() => of({ ...ACME, certificates: [{ ...ACME.certificates![0], type: 'ifs_food', type_label: 'IFS Food' }] })) }, none);
+    expect(ifs?.textContent).toContain('You approved the IFS Food certificate, but it does not prove halal. Acme Gelatin still needs to send a halal certificate.');
   });
 
   it('asks to link ingredients before requesting certificates', async () => {

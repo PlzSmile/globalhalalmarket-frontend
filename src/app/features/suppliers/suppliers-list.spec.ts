@@ -49,12 +49,13 @@ describe('SuppliersList', () => {
   });
 
   it('shows the scorecard label and filters by it (26 Dec 2026)', async () => {
-    const rows = { ...page([{ ...ACME, ingredient_names: ['A', 'B', 'C', 'D'], ingredients_count: 4, standing: { status: 'at_risk', reason: 'Certificate expired on 1 Dec 2026' } }]), standings: { at_risk: 1, missing: 3, attention: 2 } };
+    const rows = { ...page([{ ...ACME, ingredient_names: ['A', 'B', 'C', 'D'], ingredients_count: 4, standing: { status: 'at_risk', reason: 'Certificate expired on 1 Dec 2026' } }]), standings: { at_risk: 1, missing: 3, attention: 2 }, follow_ups: 4 };
     const list = vi.fn(() => of(rows));
     const { fixture, el, navigate } = setup(list, { search: 'acm', page: '2' });
     await settle(fixture);
     expect(el.querySelector('[data-test="standing-5"]')?.textContent).toContain('At risk');
     expect(el.querySelector('[data-test="standing-5"]')?.textContent).toContain('Certificate expired on 1 Dec 2026');
+    expect(el.querySelector('[data-test="follow-ups-link"]')?.textContent).toBe('Follow-ups (4)');
     expect([...el.querySelectorAll('td.ingredients .hs-tag')].map((t) => t.textContent?.trim()), 'two names and the rest as a number').toEqual(['A', 'B', '+2']);
     expect(el.querySelector('.standing__reason')?.getAttribute('title'), 'the whole reason on hover').toBe('Certificate expired on 1 Dec 2026');
     const chips = [...el.querySelectorAll<HTMLElement>('mat-chip-option')];

@@ -207,6 +207,7 @@ html.cdk-global-scrollblock { overflow-y: hidden; scrollbar-gutter: stable; }
 /* List pages (products, suppliers, certificates): title, search and buttons in one row on large screens;
    on smaller screens the title and buttons share a row and the search goes underneath, full width. */
 .hs-list-head { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'title actions' 'search search'; align-items: center; }
+.hs-list-head:has(> h1:only-child) { display: block; } /* a title alone: no gaps for the empty rows (phone) */
 .hs-list-head > h1 { grid-area: title; font-size: var(--text-2xl); letter-spacing: -0.02em; }
 .hs-list-head > .hs-list-head__search { grid-area: search; }
 .hs-list-head > .hs-list-head__actions { grid-area: actions; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }

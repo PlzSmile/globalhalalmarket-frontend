@@ -32,13 +32,20 @@ export interface SupplierQuestionnaire {
   readonly asked_at: string | null;
   readonly answered_at: string | null;
   /** 26 Dec 2026: who followed up the answers with a Check tag. */
-  readonly followed_up?: { readonly at: string; readonly by: string | null } | null;
+  readonly followed_up?: { readonly at: string; readonly by: string | null; readonly note?: string | null } | null;
   readonly questions: readonly QuestionnaireItem[];
   readonly requested_by: string | null;
   readonly ingredients: readonly RequestedIngredient[];
   readonly type: string;
   readonly other_types: readonly string[];
   readonly certificates: readonly QuestionnaireCertificate[];
+}
+
+/** 27 Dec 2026: one row of the Follow-ups page. To do: all open answers of a supplier, newest first; done: one set. */
+export type FollowUpState = 'todo' | 'done';
+export interface FollowUpRow {
+  readonly supplier: { readonly id: number; readonly name: string; readonly archived: boolean };
+  readonly sets: readonly SupplierQuestionnaire[];
 }
 
 export interface AnswerOption {
@@ -66,6 +73,7 @@ export const MAX_QUESTION_TEXT = 200;
 export const MIN_ANSWERS = 2;
 export const MAX_ANSWERS = 5;
 export const MAX_ANSWER_TEXT = 40;
+export const MAX_FOLLOW_UP_NOTE = 1000;
 
 /** What stops the list from being saved or sent, or null. */
 export function questionsProblem(questions: readonly QuestionDraft[]): string | null {

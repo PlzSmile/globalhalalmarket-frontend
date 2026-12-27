@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
@@ -24,6 +25,7 @@ import { SupplierQuestionsCard } from './supplier-questions-card';
 import { RequestIngredients } from './request-ingredients';
 import { UPLOAD_REQUEST_DIALOG_SIZE, UploadRequestDialog, UploadRequestDialogData } from './upload-request-dialog';
 import { SupplierScorecard } from '../../core/models/scorecard';
+import { FOLLOW_UP_DIALOG_SIZE, FollowUpDialog, FollowUpDialogData } from './follow-up-dialog';
 import { SupplierScorecardCard } from './supplier-scorecard-card';
 import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from './supplier-dialog';
 
@@ -34,7 +36,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
 
 @Component({
   selector: 'hs-supplier-detail',
-  imports: [NextStep, Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, LinkPicker, CertificateStatusBadge, RequestIngredients, SupplierQuestionsCard, SupplierScorecardCard],
+  imports: [NgTemplateOutlet, NextStep, Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, LinkPicker, CertificateStatusBadge, RequestIngredients, SupplierQuestionsCard, SupplierScorecardCard],
   template: `
     <a routerLink="/suppliers" class="back">← All suppliers</a>
     @let s = state();
@@ -75,46 +77,61 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
       @if (nextStep(); as next) {
         <hs-next-step [text]="next.text" [heading]="next.wait ? 'Waiting for the supplier' : 'Next step'" [tone]="next.wait ? 'wait' : 'todo'">
           @if (next.certificateId) { <a mat-flat-button class="btn" [routerLink]="['/certificates', next.certificateId]" data-test="next-review">Review certificate</a> }
-          @if (next.request) { <button mat-flat-button type="button" class="btn" (click)="requestCertificates()" [disabled]="busy()" data-test="next-request"><mat-icon svgIcon="mail" /> Request from supplier</button> }
+          @if (next.request) { <button mat-flat-button type="button" class="btn" (click)="requestCertificates()" [disabled]="busy()" data-test="next-request"><mat-icon svgIcon="mail" /> Request halal certificate</button> }
         </hs-next-step>
       }
 
-      @if (scorecard(); as card) { <hs-supplier-scorecard-card [scorecard]="card" [busy]="busy()" (followedUp)="followUp(card)" /> }
-
-      @let facts = details(supplier);
-      @if (facts.length) {
-        <mat-card appearance="outlined" class="hs-card" data-test="supplier-details"><mat-card-content>
-          <dl class="facts">
-            @for (fact of facts; track fact.label) {
-              <div><dt>{{ fact.label }}</dt><dd>@if (fact.href) { <a [href]="fact.href" [attr.target]="fact.external ? '_blank' : null" rel="noopener noreferrer" class="tap">{{ fact.value }}</a> } @else { {{ fact.value }} }</dd></div>
+      <ng-template #ingredientsCard>
+        <mat-card appearance="outlined" class="hs-card">
+          <mat-card-header><mat-card-title><h2 class="card-title">Ingredients it supplies</h2></mat-card-title></mat-card-header>
+          <mat-card-content>
+            <hs-link-picker label="Add ingredient (search or type a new one)" testId="add-ingredient" [search]="searchIngredients"
+                            [excludeIds]="ingredientIds(supplier)" [busy]="busy()" (picked)="linkIngredient($event)" />
+            @if (supplier.ingredients.length === 0) {
+              <p class="muted">No ingredients linked yet.</p>
+            } @else {
+              <ul class="rows">
+                @for (ingredient of supplier.ingredients; track ingredient.id) {
+                  <li class="row">
+                    <span>{{ ingredient.name }}</span>
+                    <button mat-button type="button" class="btn" (click)="unlinkIngredient(ingredient)" [disabled]="busy()"
+                            [attr.aria-label]="'Remove ' + ingredient.name + ' from ' + supplier.name">Remove</button>
+                  </li>
+                }
+              </ul>
             }
-          </dl>
-        </mat-card-content></mat-card>
-      }
-
-      <!-- Upload requests live in the certificates card (4 Nov 2026). -->
-      <div class="cards">
-      <mat-card appearance="outlined" class="hs-card">
-        <mat-card-header><mat-card-title><h2 class="card-title">Ingredients it supplies</h2></mat-card-title></mat-card-header>
-        <mat-card-content>
-          <hs-link-picker label="Add ingredient (search or type a new one)" testId="add-ingredient" [search]="searchIngredients"
-                          [excludeIds]="ingredientIds(supplier)" [busy]="busy()" (picked)="linkIngredient($event)" />
-          @if (supplier.ingredients.length === 0) {
-            <p class="muted">No ingredients linked yet.</p>
-          } @else {
-            <ul class="rows">
-              @for (ingredient of supplier.ingredients; track ingredient.id) {
-                <li class="row">
-                  <span>{{ ingredient.name }}</span>
-                  <button mat-button type="button" class="btn" (click)="unlinkIngredient(ingredient)" [disabled]="busy()"
-                          [attr.aria-label]="'Remove ' + ingredient.name + ' from ' + supplier.name">Remove</button>
-                </li>
+          </mat-card-content>
+        </mat-card>
+      </ng-template>
+      <ng-template #detailsCard>
+        @let facts = details(supplier);
+        @if (facts.length) {
+          <mat-card appearance="outlined" class="hs-card" data-test="supplier-details">
+          <mat-card-header><mat-card-title><h2 class="card-title">Supplier details</h2></mat-card-title></mat-card-header>
+          <mat-card-content>
+            <dl class="facts">
+              @for (fact of facts; track fact.label) {
+                <div><dt>{{ fact.label }}</dt><dd>@if (fact.href) { <a [href]="fact.href" [attr.target]="fact.external ? '_blank' : null" rel="noopener noreferrer" class="tap">{{ fact.value }}</a> } @else { {{ fact.value }} }</dd></div>
               }
-            </ul>
-          }
-        </mat-card-content>
-      </mat-card>
+            </dl>
+          </mat-card-content></mat-card>
+        }
+      </ng-template>
 
+      <!-- 27 Dec 2026 (Bilal): two columns of cards from 1200px, each filled from the top, so no card leaves a gap beside it.
+           What the supplier sent goes under the scorecard; without it the ingredients take that place. -->
+      <div class="cards">
+        <div class="cards__column">
+          @if (scorecard(); as card) { <hs-supplier-scorecard-card [scorecard]="card" [busy]="busy()" (followUp)="followUp(card)" /> }
+          @if (questionnaires().length) {
+            <hs-supplier-questions-card [questionnaires]="questionnaires()" [supplierName]="supplier.name" [busy]="busy()" (followUp)="followUpAll()" (editNote)="editNote($event)" />
+          } @else {
+            <ng-container [ngTemplateOutlet]="ingredientsCard" />
+            <ng-container [ngTemplateOutlet]="detailsCard" />
+          }
+        </div>
+        <div class="cards__column">
+          @if (questionnaires().length) { <ng-container [ngTemplateOutlet]="ingredientsCard" /> }
       <mat-card appearance="outlined" class="hs-card cards__certificates" data-test="supplier-certificates">
         <mat-card-header><mat-card-title><h2 class="card-title">Certificates History</h2></mat-card-title></mat-card-header>
         <mat-card-content>
@@ -124,7 +141,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
             <button mat-stroked-button type="button" class="btn" (click)="addCertificate()" [disabled]="busy()" data-test="add-manually"><mat-icon svgIcon="upload" /> Upload PDF</button>
           </div>
           @if (supplier.ingredients.length === 0) { <p class="muted" data-test="request-hint">To ask by email, first add an ingredient this supplier sells you.</p> }
-          <div class="history" [class.history--two]="requests().length"><div>
+          <div class="history"><div>
           @if (requests().length) { <h3 class="sub-title">Certificates</h3> }
           @if (supplier.certificates?.length) {
             <ul class="rows">
@@ -147,9 +164,17 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
 
           @if (requests().length) {
             <div>
-            <h3 class="sub-title">Requests sent</h3>
-            <ul class="rows" data-test="upload-requests">
-              @for (item of requests(); track item.id) {
+            <!-- 27 Dec 2026 (Bilal): only the newest request; Expand shows the earlier ones. -->
+            <div class="requests-head">
+              <h3 class="sub-title">Requests sent</h3>
+              @if (requests().length > 1) {
+                <button mat-stroked-button type="button" class="btn expand" [class.expand--open]="expanded()" (click)="expanded.set(!expanded())" [attr.aria-expanded]="expanded()" aria-controls="requests-sent" data-test="expand-requests">
+                  <mat-icon svgIcon="chevron-down" /> {{ expanded() ? 'Collapse' : 'Expand (' + (requests().length - 1) + ' earlier)' }}
+                </button>
+              }
+            </div>
+            <ul class="rows" id="requests-sent" data-test="upload-requests">
+              @for (item of shownRequests(); track item.id) {
                 <li class="row link-row">
                   <div class="link-row__main">
                     <span class="link-state link-state--{{ item.status }}">{{ item.status === 'open' ? 'Link active: waiting for the supplier' : item.status === 'expired' ? 'Link expired' : 'Link closed' }}</span>
@@ -180,7 +205,8 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           </div>
         </mat-card-content>
       </mat-card>
-      @if (questionnaires().length) { <hs-supplier-questions-card [questionnaires]="questionnaires()" [supplierName]="supplier.name" /> }
+          @if (questionnaires().length) { <ng-container [ngTemplateOutlet]="detailsCard" /> }
+        </div>
       </div>
     }
   `,
@@ -203,10 +229,16 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     .facts dt { font-size: var(--text-sm); color: var(--color-text-muted); }
     .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
     .cards { display: grid; gap: var(--space-4); align-items: start; }
-    /* 27 Dec 2026 (Bilal, no empty space): cards in full width; certificates and the requests sent side by side inside their card. */
-    .history { display: grid; gap: var(--space-4) var(--space-6); align-items: start; }
+    .cards__column { display: grid; gap: var(--space-4); min-width: 0; }
+    @media (min-width: 1200px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .history { display: grid; gap: var(--space-4); }
+    .requests-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+    .requests-head .sub-title { margin: 0; }
+    .requests-head + .rows { margin-top: var(--space-2); }
+    .expand mat-icon { transition: transform 0.2s; }
+    .expand--open mat-icon { transform: rotate(180deg); }
+    @media (prefers-reduced-motion: reduce) { .expand mat-icon { transition: none; } }
     .history > div { min-width: 0; }
-    @media (min-width: 1200px) { .history--two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .history--two .sub-title { margin-top: var(--space-4); } }
     .rows { list-style: none; margin: var(--space-4) 0 0; padding: 0; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); border-top: 1px solid var(--color-border); padding-block: var(--space-1); }
     .cert-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
@@ -247,6 +279,8 @@ export class SupplierDetailPage implements OnInit {
   private readonly uploads = inject(UploadRequestsApi);
   private readonly clipboard = inject(Clipboard);
   protected readonly requests = signal<readonly UploadRequestItem[]>([]);
+  protected readonly expanded = signal(false);
+  protected readonly shownRequests = computed(() => (this.expanded() ? this.requests() : this.requests().slice(0, 1)));
   /** 25 Dec 2026: halal questions sent with upload links, newest first. */
   protected readonly questionnaires = signal<readonly SupplierQuestionnaire[]>([]);
   protected readonly scorecard = signal<SupplierScorecard | null>(null);
@@ -264,6 +298,11 @@ export class SupplierDetailPage implements OnInit {
     const link = this.requests().find((r) => r.status === 'open');
     if (link) return { text: `${name} has your upload link until ${ukDate(link.expires_at)}. You get an email and a bell message when something arrives.`, wait: true };
     const counts = this.scorecard()?.certificates;
+    // 27 Dec 2026 (Bilal): another certificate type was approved, so say why the halal one is still asked for.
+    const other = certificates?.find((c) => c.status === 'approved' && !c.archived_at && c.type && c.type !== 'halal');
+    if (other && counts && counts.missing > 0 && counts.valid + counts.expiring + counts.expired === 0) {
+      return { text: `You approved the ${other.type_label} certificate, but it does not prove halal. ${name} still needs to send a halal certificate.`, request: true };
+    }
     if (counts && counts.missing > 0) return { text: `Ask ${name} for the halal certificate. They get an email with a link to upload it; no account needed.`, request: true };
     if (counts && counts.expired + counts.expiring > 0) return { text: `A certificate from ${name} ${counts.expired > 0 ? 'has expired' : 'expires soon'}. Ask for the new one.`, request: true };
     return null;
@@ -273,9 +312,12 @@ export class SupplierDetailPage implements OnInit {
     return Number(this.id());
   }
 
+  /** The page waits for it, so the cards never change place after they appear. */
+  private firstRequests: Promise<void> = Promise.resolve();
+
   ngOnInit(): void {
+    this.firstRequests = this.loadRequests();
     void this.load();
-    void this.loadRequests();
   }
 
   /** silent: a live refresh (5 Nov 2026) keeps the page on screen if the server cannot be reached. */
@@ -284,7 +326,9 @@ export class SupplierDetailPage implements OnInit {
       this.state.set({ kind: 'loading' });
     }
     try {
-      this.state.set({ kind: 'ready', supplier: await firstValueFrom(this.suppliers.get(this.supplierId)) });
+      const supplier = await firstValueFrom(this.suppliers.get(this.supplierId));
+      await this.firstRequests;
+      this.state.set({ kind: 'ready', supplier });
       void this.loadScorecard();
     } catch (error) {
       if (!silent || isNotFound(error)) {
@@ -363,24 +407,48 @@ export class SupplierDetailPage implements OnInit {
     }
   }
 
+  /** 27 Dec 2026 (Bilal): the points to check and a comment field in one window; saving marks them as followed up. */
   protected async followUp(card: SupplierScorecard): Promise<void> {
-    const until = card.checks_until;
-    if (until === null) {
-      return;
-    }
-    await this.run(async () => {
-      this.scorecard.set(await firstValueFrom(this.suppliers.followUp(this.supplierId, card.check_request_ids, until)));
-      this.notify('Marked as followed up.');
+    if (card.checks_until === null) return;
+    await this.openFollowUp({ sets: this.questionnaires().filter((q) => card.check_request_ids.includes(q.id)), mark: { requestIds: card.check_request_ids, until: card.checks_until } }, 'Marked as followed up.');
+  }
+
+  /** From the "Received from Supplier" card: the same window. */
+  protected async followUpAll(): Promise<void> {
+    const sets = this.questionnaires().filter((q) => q.answered_at !== null && !q.followed_up && q.questions.some((x) => x.check));
+    const until = sets.map((q) => q.answered_at ?? '').sort().at(-1);
+    if (until) await this.openFollowUp({ sets, mark: { requestIds: sets.map((q) => q.id), until } }, 'Marked as followed up.');
+  }
+
+  protected async editNote(set: SupplierQuestionnaire): Promise<void> {
+    await this.openFollowUp({ sets: [set], mark: null }, 'Comment saved.');
+  }
+
+  private async openFollowUp(what: Pick<FollowUpDialogData, 'sets' | 'mark'>, done: string): Promise<void> {
+    const s = this.state();
+    if (s.kind !== 'ready') return;
+    const data: FollowUpDialogData = { supplier: { id: s.supplier.id, name: s.supplier.name }, ...what };
+    const saved = await firstValueFrom(this.dialog.open<FollowUpDialog, FollowUpDialogData, boolean>(FollowUpDialog, { data, ...FOLLOW_UP_DIALOG_SIZE }).afterClosed());
+    if (saved) {
+      this.notify(done);
+      void this.loadScorecard();
       await this.loadRequests();
-    }, 'It could not be saved. Please try again.');
+    }
   }
 
   private async loadRequests(): Promise<void> {
+    await Promise.all([this.loadSent(), this.loadAnswers()]);
+  }
+
+  private async loadSent(): Promise<void> {
     try {
       this.requests.set(await firstValueFrom(this.uploads.list(this.supplierId)));
     } catch {
       this.requests.set([]);
     }
+  }
+
+  private async loadAnswers(): Promise<void> {
     try {
       this.questionnaires.set(await firstValueFrom(this.uploads.questionnaires(this.supplierId)));
     } catch {

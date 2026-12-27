@@ -79,6 +79,13 @@ describe('SupplierQuestionsCard', () => {
 
   it('says who followed up the answers', () => {
     expect(render([FOLLOWED]).querySelector('[data-test="followed-up"]')?.textContent).toContain('Followed up 6 Jan 2027 by Amina Khan');
-    expect(render([ANSWERED]).querySelector('[data-test="followed-up"]')).toBeNull();
+    expect(render([FOLLOWED]).querySelector('[data-test="edit-note"]')?.textContent).toContain('Add comment');
+    const noted = render([{ ...FOLLOWED, followed_up: { ...FOLLOWED.followed_up!, note: 'Records start in February' } }]);
+    expect(noted.querySelector('[data-test="followed-up"]')?.textContent).toContain('Records start in February');
+    expect(noted.querySelector('[data-test="edit-note"]')?.textContent).toContain('Edit comment');
+    const waiting = render([ANSWERED]);
+    expect(waiting.querySelector('[data-test="followed-up"]')).toBeNull();
+    expect(waiting.querySelector('[data-test="to-follow-up"]')?.textContent).toContain('1 point to check with the supplier');
+    expect(render([{ ...ANSWERED, questions: [ANSWERED.questions[0]] }]).querySelector('[data-test="to-follow-up"]')).toBeNull();
   });
 });

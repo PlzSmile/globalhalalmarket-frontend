@@ -16,7 +16,7 @@ describe('Shell', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: auth },
-      { provide: ActionsApi, useValue: { summary: () => of({ open: 4, overdue: 1, mine: 3 }) } },
+      { provide: ActionsApi, useValue: { summary: () => of({ open: 4, overdue: 1, mine: 3, follow_ups: 2 }) } },
       { provide: CertificatesApi, useValue: { summary: () => of({ pending: 2, expiring: 1, archived: 0 }) } }] });
   });
 
@@ -90,6 +90,25 @@ describe('Shell', () => {
     expect(fixture.nativeElement.querySelector('.shell__pill').style.transform).toBe('translateY(calc(100px))');
     const current = fixture.nativeElement.querySelector('.shell__nav a[aria-current="page"]');
     expect(current.textContent).toContain('Suppliers'); // the white label follows the same page as the pill
+  });
+
+  it('shows Follow-ups under Suppliers in the full menu and keeps the pill in place below it (27 Dec 2026)', async () => {
+    const fixture = TestBed.createComponent(Shell);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('hs-supplier-subnav')).toBeNull(); // slim
+    TestBed.inject(Router).resetConfig([{ path: 'certificates', children: [] }, { path: 'actions', children: [] }, { path: 'suppliers/follow-ups', children: [] }]);
+    fixture.nativeElement.querySelector('[data-test="sidebar-toggle"]').click();
+    const pill = async (url: string): Promise<string> => {
+      await TestBed.inject(Router).navigateByUrl(url);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.shell__pill').style.transform;
+    };
+    expect(await pill('/certificates')).toBe('translateY(calc(150px + var(--supplier-sub-h)))');
+    expect(await pill('/actions')).toBe('translateY(calc(200px + var(--supplier-sub-h) + var(--cert-sub-h)))');
+    expect(await pill('/suppliers/follow-ups')).toBe('translateY(calc(100px))');
+    expect(fixture.nativeElement.querySelector('[data-test="follow-ups-count"]').textContent.trim()).toBe('2');
+    expect(fixture.nativeElement.querySelector('[data-test="supplier-sub-follow-ups"]').getAttribute('aria-current')).toBe('page');
   });
 
   it('opens the public checker in a new tab (22 Dec 2026)', () => {

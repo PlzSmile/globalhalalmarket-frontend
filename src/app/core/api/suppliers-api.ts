@@ -2,7 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { ApiItem } from '../models/auth';
-import { LinkTarget, NamedRef, SupplierDetail, SupplierInput, SupplierOption, SupplierPage } from '../models/catalogue';
+import { FollowUpRow, FollowUpState } from '../models/questionnaires';
+import { LinkTarget, NamedRef, Paginated, SupplierDetail, SupplierInput, SupplierOption, SupplierPage } from '../models/catalogue';
 import { SupplierScorecard, SupplierStanding } from '../models/scorecard';
 import { linkBody, listParams } from './products-api';
 
@@ -19,8 +20,17 @@ export class SuppliersApi {
   }
 
   /** What was on screen, so answers that arrive or change meanwhile are not marked unseen. */
-  followUp(id: number, requestIds: readonly number[], answeredUntil: string): Observable<SupplierScorecard> {
-    return this.http.post<ApiItem<SupplierScorecard>>(`/api/v1/suppliers/${id}/followed-up`, { request_ids: requestIds, answered_until: answeredUntil }).pipe(map((r) => r.data));
+  followUp(id: number, requestIds: readonly number[], answeredUntil: string, note: string | null): Observable<SupplierScorecard> {
+    return this.http.post<ApiItem<SupplierScorecard>>(`/api/v1/suppliers/${id}/followed-up`, { request_ids: requestIds, answered_until: answeredUntil, note }).pipe(map((r) => r.data));
+  }
+
+  /** The comment of answers already followed up; null removes it. */
+  saveFollowUpNote(id: number, requestId: number, note: string | null): Observable<void> {
+    return this.http.put<void>(`/api/v1/suppliers/${id}/upload-requests/${requestId}/follow-up-note`, { note });
+  }
+
+  followUps(state: FollowUpState, page: number): Observable<Paginated<FollowUpRow>> {
+    return this.http.get<Paginated<FollowUpRow>>('/api/v1/follow-ups', { params: page > 1 ? { state, page } : { state } });
   }
 
   /** For the LinkPicker: first page of matches as id/name pairs. */
