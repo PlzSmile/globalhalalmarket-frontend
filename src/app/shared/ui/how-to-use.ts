@@ -56,11 +56,14 @@ export function openHowToUse(dialog: MatDialog): void {
     :host { position: fixed; inset-inline-end: 0; top: 50%; transform: translateY(-50%); z-index: 20; }
     /* vertical text read bottom to top; after the 180 degree turn the physical left side touches the screen edge */
     .tab {
-      writing-mode: vertical-rl; transform: rotate(180deg); min-width: 44px; padding: var(--space-4) var(--space-2);
+      position: relative; writing-mode: vertical-rl; transform: rotate(180deg); width: var(--space-6); padding: var(--space-4) 0;
       border: 1px solid var(--color-border); border-left: 0; border-radius: 0 var(--radius-md) var(--radius-md) 0;
-      background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--text-sm); font-weight: 600;
+      background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--text-sm); font-weight: 600; line-height: 1;
       box-shadow: var(--shadow-sm); cursor: pointer;
     }
+    /* 27 Dec 2026: slim enough for the empty edge beside the page (24px on tablets), so it never covers text;
+       the tap area stays 44px (after the turn, the local right side points into the page). */
+    .tab::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 44px; }
     .tab:hover { background: var(--color-surface-muted); color: var(--color-link); }
     .tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
     @media (max-width: 767px) { :host { display: none; } }
