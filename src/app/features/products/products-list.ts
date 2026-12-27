@@ -59,7 +59,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
         <button mat-button type="button" class="btn" (click)="search.setValue('')">Clear search</button></p>
     } @else {
       <mat-card appearance="outlined" class="hs-card table-card">
-        <table mat-table [dataSource]="s.page.data" class="hs-responsive-table">
+        <table mat-table [dataSource]="s.page.data" class="hs-responsive-table hs-two-lines">
           <caption class="visually-hidden">Your products</caption>
           <ng-container matColumnDef="added">
             <th mat-header-cell *matHeaderCellDef scope="col" class="added">Date added</th>
@@ -69,14 +69,14 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
             <th mat-header-cell *matHeaderCellDef scope="col">Product</th>
             <td mat-cell *matCellDef="let p" class="hs-cell--primary">
               <a [routerLink]="['/products', p.id]" class="row-link" data-test="product-link">{{ p.name }}</a>
-              @if (p.sku) { <span class="subtle mono"> · {{ p.sku }}</span> }
+              @if (p.sku) { <span class="subtle mono sku"> · {{ p.sku }}</span> }
             </td>
           </ng-container>
           <ng-container matColumnDef="ingredients">
             <th mat-header-cell *matHeaderCellDef scope="col">Ingredients</th>
             <td mat-cell *matCellDef="let p" data-label="Ingredients">
               <span class="hs-tags">
-                @for (name of p.ingredient_names ?? []; track $index) { <span class="hs-tag">{{ name }}</span> }
+                @for (name of p.ingredient_names ?? []; track $index) { <span class="hs-tag" [title]="name">{{ name }}</span> }
                 @let shown = p.ingredient_names?.length ?? 0;
                 @if (p.ingredients_count === 0) { <span class="subtle">None yet</span> }
                 @else if (p.ingredients_count > shown) { <span class="hs-tag hs-tag--count">{{ shown ? '+' + (p.ingredients_count - shown) : p.ingredients_count }}</span> }
@@ -97,6 +97,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
     .table-card { overflow: hidden; }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
     .added { width: 9rem; white-space: nowrap; color: var(--color-text-muted); }
+    @media (min-width: 768px) { .mat-column-ingredients { width: 55%; } .sku { white-space: nowrap; } } @media (min-width: 768px) and (max-width: 1199px) { .added { width: 7.5rem; } .mat-column-ingredients { width: 48%; } } /* four names in two lines */
     @media (max-width: 767px) { .added { width: auto; } .hs-cell--primary { order: -1; } } /* on a phone card the name comes first */
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
   `,
@@ -133,6 +134,10 @@ export class ProductsList implements OnInit {
     this.query.set({ search, page: Number.isInteger(page) && page > 0 ? page : 1 });
     this.search.setValue(search, { emitEvent: false });
     void this.load();
+    if (params.get('add') === '1') { // 27 Dec 2026: "Add" on the dashboard opens the form at once
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { add: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      void this.add();
+    }
   }
 
   /** silent: a live refresh (5 Nov 2026) keeps the list on screen instead of showing the skeleton. */

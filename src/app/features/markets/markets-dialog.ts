@@ -14,7 +14,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; markets:
   imports: [Skeleton, MatButtonModule, MatDialogModule, MarketPicker],
   template: `
     <h2 mat-dialog-title>Choose your export markets</h2>
-    <mat-dialog-content>
+    <mat-dialog-content class="content" [class.content--picker]="state().kind === 'ready'">
       <p class="muted intro">Tick every market you ship halal products to. You can change this later in Settings.</p>
       @let s = state();
       @if (s.kind === 'loading') {
@@ -33,6 +33,8 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; markets:
     }
   `,
   styles: `
+    /* The picker's Save bar sticks to the bottom edge: no gap under it where the text shows through (27 Dec 2026). */
+    .content.content--picker.content--picker { padding-bottom: 0; --mat-menu-container-color: var(--mat-dialog-container-color, var(--mat-sys-surface)); }
     .intro { margin-bottom: var(--space-4); }
     /* Projected into the picker, so the picker's own button styles do not reach it. */
     .picker-cancel, .dialog-btn { min-height: var(--touch-target); }

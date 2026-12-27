@@ -19,6 +19,10 @@ export interface IngredientCertificate { readonly id: number; readonly status: '
 export interface ProductIngredient {
   readonly id: number; readonly name: string; readonly products_count: number; readonly suppliers: readonly NamedRef[];
   readonly certificate?: IngredientCertificate | null;
+  /** 27 Dec 2026: a halal certificate that waits for a review. */
+  readonly pending_certificate_id?: number | null;
+  /** A supplier has an upload link for it that still works. */
+  readonly open_request?: { readonly supplier: NamedRef; readonly until: string } | null;
 }
 /** 5 Nov 2026: markets = the codes this product is exported to; all_markets = it follows all the company's markets. */
 export interface ProductDetail { readonly id: number; readonly name: string; readonly sku: string | null; readonly ingredients: readonly ProductIngredient[]; readonly markets?: readonly AuthorityCode[]; readonly all_markets?: boolean; }
@@ -30,7 +34,7 @@ export interface DeleteIngredientResult { readonly unlinked_products: number; re
 
 export interface Country { readonly code: string; readonly name: string; }
 /** The suppliers list also says how many suppliers have each label. */
-export interface SupplierPage extends Paginated<SupplierListItem> { readonly standings?: { readonly at_risk: number; readonly attention: number }; }
+export interface SupplierPage extends Paginated<SupplierListItem> { readonly standings?: { readonly at_risk: number; readonly missing: number; readonly attention: number }; }
 export interface SupplierListItem { readonly id: number; readonly name: string; /** The scorecard's label and its first reason (26 Dec 2026). */ readonly standing?: { readonly status: SupplierStanding; readonly reason: string | null } | null; readonly country: Country | null; readonly ingredients_count: number; /** The day it was added (YYYY-MM-DD). */ readonly added_on?: string | null; readonly ingredient_names?: readonly string[]; }
 /** 22 Dec 2026: what kind of company a supplier is (information only). Same values as App\Enums\SupplierType. */
 export type SupplierType = 'manufacturer' | 'trader' | 'distributor' | 'farm' | 'slaughterhouse' | 'other';

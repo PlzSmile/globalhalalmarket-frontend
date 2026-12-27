@@ -206,14 +206,30 @@ describe('SupplierDetailPage', () => {
     expect(uploads.list).toHaveBeenCalledTimes(2);
   });
 
+  it('always names one next step: review, wait for the supplier or ask (27 Dec 2026)', async () => {
+    const step = async (api: Record<string, unknown>, uploads: Record<string, unknown> = {}): Promise<HTMLElement | null> => {
+      TestBed.resetTestingModule();
+      const { fixture, el } = setup(api, uploads);
+      await settle(fixture);
+      return el.querySelector('[data-test="next-step"]');
+    };
+    const none = { list: vi.fn(() => of([])) };
+    const counts = (missing: number) => ({ scorecard: vi.fn(() => of({ ...SCORECARD, certificates: { valid: 1, expiring: 0, expired: 0, missing, waiting: 0 } })) });
+
+    const review = await step({ get: vi.fn(() => of({ ...ACME, certificates: [{ ...ACME.certificates![0], status: 'pending' }] })) });
+    expect(review?.querySelector('[data-test="next-review"]')?.getAttribute('href')).toBe('/certificates/11');
+    expect((await step({}))?.textContent).toContain('Waiting for the supplier');
+    expect((await step(counts(1), none))?.querySelector('[data-test="next-request"]')).not.toBeNull();
+    expect(await step(counts(0), none)).toBeNull();
+  });
+
   it('asks to link ingredients before requesting certificates', async () => {
     const { fixture, el } = setup({ get: vi.fn(() => of({ ...ACME, ingredients: [] })) });
     await settle(fixture);
-    (el.querySelector('[data-test="add-supplier-certificate"]') as HTMLButtonElement).click();
-    await settle(fixture);
     const button = document.querySelector('[data-test="request-certificates"]') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(button.textContent).toContain('Link ingredients to this supplier first');
+    expect(el.querySelector('[data-test="request-hint"]')?.textContent).toContain('first add an ingredient');
+    expect(el.querySelector('[data-test="next-step"]')?.textContent).toContain('Add the ingredients Acme Gelatin sells you');
     expect((document.querySelector('[data-test="add-manually"]') as HTMLButtonElement).disabled).toBe(false);
   });
 });

@@ -31,7 +31,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Su
 interface Query { readonly search: string; readonly page: number; readonly standing: SupplierStanding | null; }
 
 /** Only the two labels with a filter button. */
-const standingOf = (value: string | null): SupplierStanding | null => (value === 'at_risk' || value === 'attention' ? value : null);
+const standingOf = (value: string | null): SupplierStanding | null => (value === 'at_risk' || value === 'missing' || value === 'attention' ? value : null);
 
 @Component({
   selector: 'hs-suppliers-list',
@@ -56,6 +56,7 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
       <mat-chip-listbox class="filters" aria-label="Filter suppliers" [value]="query().standing ?? 'all'" (change)="setStanding($event.value)" data-test="standing-filter">
         <mat-chip-option value="all">All</mat-chip-option>
         <mat-chip-option value="at_risk">At risk ({{ n.at_risk }})</mat-chip-option>
+        <mat-chip-option value="missing">Certificate needed ({{ n.missing }})</mat-chip-option>
         <mat-chip-option value="attention">Needs attention ({{ n.attention }})</mat-chip-option>
       </mat-chip-listbox>
     }
@@ -82,7 +83,7 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
       </p>
     } @else {
       <mat-card appearance="outlined" class="hs-card table-card">
-        <table mat-table [dataSource]="s.page.data" class="hs-responsive-table">
+        <table mat-table [dataSource]="s.page.data" class="hs-responsive-table hs-two-lines">
           <caption class="visually-hidden">Your suppliers</caption>
           <ng-container matColumnDef="added">
             <th mat-header-cell *matHeaderCellDef scope="col" class="added">Date added</th>
@@ -95,24 +96,28 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
             </td>
           </ng-container>
           <ng-container matColumnDef="standing">
-            <th mat-header-cell *matHeaderCellDef scope="col">Scorecard</th>
+            <th mat-header-cell *matHeaderCellDef scope="col" class="standing">Scorecard</th>
             <td mat-cell *matCellDef="let supplier" data-label="Scorecard" class="standing" [attr.data-test]="'standing-' + supplier.id">
               @if (supplier.standing; as standing) {
                 @let view = viewOf(standing.status);
-                @if (view.colour) { <hs-status-badge [status]="view.colour" [label]="view.label" [detail]="standing.reason" /> } @else { <span class="subtle">{{ view.label }}</span> }
+                <span class="standing__row">
+                  @if (view.colour) { <hs-status-badge [status]="view.colour" [label]="view.label" /> } @else { <span class="subtle">{{ view.label }}</span> }
+                  @if (standing.reason) { <span class="standing__reason" [title]="standing.reason">{{ standing.reason }}</span> }
+                </span>
               }
             </td>
           </ng-container>
           <ng-container matColumnDef="country">
-            <th mat-header-cell *matHeaderCellDef scope="col">Country</th>
-            <td mat-cell *matCellDef="let supplier" data-label="Country">{{ supplier.country?.name ?? '—' }}</td>
+            <th mat-header-cell *matHeaderCellDef scope="col" class="country">Country</th>
+            <td mat-cell *matCellDef="let supplier" data-label="Country" class="country">@if (supplier.country; as country) { {{ country.name }} } @else { <span class="subtle">Not set</span> }</td>
           </ng-container>
           <ng-container matColumnDef="ingredients">
-            <th mat-header-cell *matHeaderCellDef scope="col">Ingredients</th>
-            <td mat-cell *matCellDef="let supplier" data-label="Ingredients">
+            <th mat-header-cell *matHeaderCellDef scope="col" class="ingredients">Ingredients</th>
+            <td mat-cell *matCellDef="let supplier" data-label="Ingredients" class="ingredients">
               <span class="hs-tags">
-                @for (name of supplier.ingredient_names ?? []; track $index) { <span class="hs-tag">{{ name }}</span> }
-                @let shown = supplier.ingredient_names?.length ?? 0;
+                @let names = (supplier.ingredient_names ?? []).slice(0, 2);
+                @for (name of names; track $index) { <span class="hs-tag" [title]="name">{{ name }}</span> }
+                @let shown = names.length;
                 @if (supplier.ingredients_count === 0) { <span class="subtle">None yet</span> }
                 @else if (supplier.ingredients_count > shown) { <span class="hs-tag hs-tag--count">{{ shown ? '+' + (supplier.ingredients_count - shown) : supplier.ingredients_count }}</span> }
               </span>
@@ -137,18 +142,33 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
     :host { display: grid; gap: var(--space-4); }
     .btn { min-height: var(--touch-target); }
     .filters mat-chip-option { --mat-chip-container-height: var(--touch-target); } /* touch targets */
-    .standing { max-width: 20rem; padding-block: var(--space-2); }
-    @media (min-width: 768px) and (max-width: 1199px) { td, th { padding-inline: var(--space-2); } } /* all columns fit on a tablet */
+    /* 27 Dec 2026 (Bilal): two lines at most in a row. The label has its own fixed place, its reason beside it. */
+    .standing__row { display: grid; gap: var(--space-half) var(--space-3); align-items: center; }
+    .standing__reason { font-size: var(--text-xs); color: var(--color-text-muted); }
+    @media (min-width: 768px) {
+      table { table-layout: fixed; }
+      .country { width: 8.5rem; }
+      .ingredients { width: 17%; }
+      .ingredients .hs-tag:not(.hs-tag--count) { max-width: calc(100% - 2.25rem); } /* two names, the +1 fits beside the second */
+      .mat-column-name { width: 18%; }
+      .standing__reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    }
+    /* On a tablet two lines per row leave room for four columns: country and ingredients are on the supplier's page. */
+    @media (min-width: 768px) and (max-width: 1199px) { .added { width: 6.75rem; } .standing__row { column-gap: var(--space-2); } .standing .standing__reason { -webkit-line-clamp: 3; } .mat-column-country, .mat-column-ingredients { display: none; } .mat-column-name { width: 23%; } }
+    @media (min-width: 768px) {
+      .standing__row { grid-template-columns: 9.25rem minmax(0, 1fr); }
+      .standing__reason { -webkit-line-clamp: 2; }
+    }
     .table-card { overflow: hidden; }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
-    .added { width: 9rem; white-space: nowrap; color: var(--color-text-muted); }
+    .added { white-space: nowrap; color: var(--color-text-muted); }
+    @media (min-width: 1200px) { .added { width: 7.5rem; } }
     .edit { width: 72px; padding-inline: var(--space-2) var(--space-5); text-align: right; } /* clear of the How to use tab */
     @media (max-width: 767px) { /* on a phone card: top right, beside the name */
       .mat-mdc-row { position: relative; }
       td.edit { position: absolute; top: var(--space-4); right: var(--space-2); width: auto; padding: 0; }
       .added { width: auto; }
-      .standing { max-width: none; padding-block: 0; }
-      .standing hs-status-badge { flex: 1; min-width: 0; justify-items: end; text-align: end; }
+      .standing__row { flex: 1; min-width: 0; justify-items: end; text-align: end; }
       .hs-cell--primary { order: -1; padding-inline-end: var(--space-12); }
     }
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
@@ -191,6 +211,10 @@ export class SuppliersList implements OnInit {
     this.query.set({ search, page: Number.isInteger(page) && page > 0 ? page : 1, standing: standingOf(params.get('standing')) });
     this.search.setValue(search, { emitEvent: false });
     void this.load();
+    if (params.get('add') === '1') { // 27 Dec 2026: "Add" on the dashboard opens the form at once
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { add: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      void this.add();
+    }
   }
 
   /** silent: a live refresh (5 Nov 2026) keeps the list on screen instead of showing the skeleton. */

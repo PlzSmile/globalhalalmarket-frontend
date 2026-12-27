@@ -98,15 +98,15 @@ function fromParams(params: ParamMap): Query {
       <p class="muted" role="status">No certificates match these filters.</p>
     } @else {
       <mat-card appearance="outlined" class="hs-card table-card">
-        <table mat-table [dataSource]="s.page.data" class="hs-responsive-table">
+        <table mat-table [dataSource]="s.page.data" class="hs-responsive-table hs-two-lines">
           <caption class="visually-hidden">Your certificates</caption>
           <ng-container matColumnDef="body">
-            <th mat-header-cell *matHeaderCellDef scope="col">Certification body</th>
+            <th mat-header-cell *matHeaderCellDef scope="col">Halal Certifier</th>
             <td mat-cell *matCellDef="let c" class="hs-cell--primary">
               <a [routerLink]="['/certificates', c.id]" class="row-link" data-test="certificate-link">{{ name(c) }}</a>
               <!-- week 8: other certificate types show their type; "not in our list" is about halal bodies only -->
-              @if (c.type && c.type !== 'halal') { <span class="subtle" data-test="type-label"> · {{ c.type_label }}</span> }
-              @else if (!c.body) { <span class="subtle"> · not in our list</span> }
+              @if (c.type && c.type !== 'halal') { <span class="subtle line-2" data-test="type-label">{{ c.type_label }}</span> }
+              @else if (!c.body) { <span class="subtle line-2">Not in our list</span> }
             </td>
           </ng-container>
           <ng-container matColumnDef="supplier">
@@ -115,15 +115,15 @@ function fromParams(params: ParamMap): Query {
           </ng-container>
           <ng-container matColumnDef="number">
             <th mat-header-cell *matHeaderCellDef scope="col">Number</th>
-            <td mat-cell *matCellDef="let c" data-label="Number"><span class="mono">{{ c.certificate_number ?? '—' }}</span></td>
+            <td mat-cell *matCellDef="let c" data-label="Number">@if (c.certificate_number) { <span class="mono">{{ c.certificate_number }}</span> } @else { <span class="subtle">Not given</span> }</td>
           </ng-container>
           <ng-container matColumnDef="added">
             <th mat-header-cell *matHeaderCellDef scope="col">Added</th>
-            <td mat-cell *matCellDef="let c" data-label="Added" data-test="added"><span class="date">{{ date(c.created_at) || '—' }}</span></td>
+            <td mat-cell *matCellDef="let c" data-label="Added" data-test="added"><span class="date">{{ date(c.created_at) }}</span></td>
           </ng-container>
           <ng-container matColumnDef="issued">
             <th mat-header-cell *matHeaderCellDef scope="col">Issued</th>
-            <td mat-cell *matCellDef="let c" data-label="Issued"><span class="date">{{ date(c.issued_on) || '—' }}</span></td>
+            <td mat-cell *matCellDef="let c" data-label="Issued">@if (c.issued_on) { <span class="date">{{ date(c.issued_on) }}</span> } @else { <span class="subtle">Not given</span> }</td>
           </ng-container>
           <ng-container matColumnDef="expires">
             <th mat-header-cell *matHeaderCellDef scope="col">Expires</th>
@@ -160,13 +160,14 @@ function fromParams(params: ParamMap): Query {
     .reminders-pill--off .reminders-pill__dot { background: var(--color-text-subtle); }
     .table-card { overflow: hidden; }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
-    .date { white-space: nowrap; }
-    .note { margin-inline-start: var(--space-2); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+    .date, .mono { white-space: nowrap; }
+    .line-2 { display: block; font-size: var(--text-xs); }
+    @media (min-width: 768px) { .note { display: block; white-space: nowrap; } }
+    .note { font-size: var(--text-xs); font-weight: var(--weight-semibold); }
     /* A tablet has no room for every date: the issue date is on the certificate itself. */
     @media (min-width: 768px) and (max-width: 1199px) {
-      .mat-column-issued { display: none; }
+      .mat-column-issued, .mat-column-number { display: none; } /* two lines per row; both are on the certificate's page */
       .mat-mdc-cell, .mat-mdc-header-cell { padding-inline: var(--space-2); }
-      .note { display: block; margin-inline-start: 0; }
     }
     @media (max-width: 767px) { .hs-cell--primary { order: -1; } }
     .note--danger { color: var(--color-danger-fg); }
@@ -217,6 +218,11 @@ export class CertificatesList implements OnInit {
   }
 
   ngOnInit(): void {
+    const params = this.route.snapshot.queryParamMap;
+    if (params.get('add') === '1') { // 27 Dec 2026: "Add" on the dashboard opens the form at once
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { add: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      void this.add();
+    }
     firstValueFrom(this.me.company()).then((c) => this.remindersOn.set(c.reminders?.certificates ?? null), () => undefined);
   }
 

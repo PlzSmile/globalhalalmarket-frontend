@@ -36,7 +36,7 @@ function setup(overrides: { products?: Record<string, unknown>; ingredients?: Re
       { provide: SuppliersApi, useValue: { options: vi.fn(() => of([])), get: vi.fn(() => of(SUPPLIER)) } },
       { provide: UploadRequestsApi, useValue: { list: vi.fn(() => of([{ status: 'open' }])) } },
       { provide: ComplianceApi, useValue: {
-        product: vi.fn(() => of([{ market: 'JAKIM', authority: 'JAKIM', status: 'red', next_expiry_on: null, reasons: ['Gelatin — No supplier linked — link a supplier'], ingredients: [] }])),
+        product: vi.fn(() => of([{ market: 'JAKIM', authority: 'JAKIM', status: 'red', next_expiry_on: null, reasons: ['Gelatin · No supplier linked: add a supplier'], ingredients: [] }])),
         history: vi.fn(() => of({ data: [], meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 } })),
         statusOn: vi.fn(),
         auditPack: overrides.auditPack ?? vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
@@ -86,12 +86,58 @@ describe('ProductDetailPage', () => {
     const { fixture, page, el, dialog } = setup();
     await settle(fixture);
     expect(el.querySelector('[data-test="supplier-3-5"] a')?.getAttribute('href')).toBe('/suppliers/5');
-    expect(el.querySelector('[data-test="add-cert-3-5"]')?.textContent).toContain('Add certificate');
+    expect(el.querySelector('[data-test="request-3-5"]')?.textContent).toContain('Request from supplier');
+    expect(el.querySelector('[data-test="upload-3-5"]')?.textContent).toContain('Upload PDF');
 
     await page['addCertificate']({ id: 5, name: 'Acme Gelatin' });
     expect((dialog.open.mock.calls[0] as unknown[])[1]).toMatchObject({ data: { certificate: null, supplier: { id: 5, name: 'Acme Gelatin' } } });
     await page['requestCertificate']({ id: 5, name: 'Acme Gelatin' });
     expect((dialog.open.mock.calls[1] as unknown[])[1]).toMatchObject({ data: { supplier: SUPPLIER, hasOpenLink: true } });
+  });
+
+  it('names the next step in every situation (27 Dec 2026)', async () => {
+    const step = async (ingredients: ProductDetail['ingredients']): Promise<HTMLElement> => {
+      TestBed.resetTestingModule();
+      const { fixture, el } = setup({ products: { get: vi.fn(() => of({ ...PRODUCT, ingredients })) } });
+      await settle(fixture);
+      return el;
+    };
+    const gelatin = PRODUCT.ingredients[0];
+
+    const empty = await step([]);
+    expect(empty.querySelector('[data-test="next-step"]')?.textContent).toContain('Add the ingredients of this product');
+    expect(empty.querySelector('[data-test="audit-pack"]'), 'nothing to pack yet').toBeNull();
+    expect((await step([{ ...gelatin, suppliers: [] }])).querySelector('[data-test="next-step"]')?.textContent).toContain('Choose who supplies Gelatin');
+    expect((await step([gelatin])).querySelector('[data-test="next-request"]')).not.toBeNull();
+    const asked = await step([{ ...gelatin, open_request: { supplier: { id: 5, name: 'Acme Gelatin' }, until: '2027-01-10' } }]);
+    expect(asked.querySelector('[data-test="next-step"]')?.textContent).toContain('Acme Gelatin has your upload link until 10 Jan 2027');
+    expect(asked.querySelector('[data-test="next-request"]'), 'already asked').toBeNull();
+    const pending = await step([{ ...gelatin, pending_certificate_id: 12 }]);
+    expect(pending.querySelector('[data-test="next-review"]')?.getAttribute('href')).toBe('/certificates/12');
+    expect(pending.querySelector('[data-test="cert-3"]')?.textContent).toContain('waiting for your review');
+    expect((await step([{ ...gelatin, certificate: { id: 1, status: 'approved', expires_on: '2020-01-01' } }])).querySelector('[data-test="next-step"]')?.textContent).toContain('has expired');
+    expect((await step([{ ...gelatin, certificate: { id: 1, status: 'approved', expires_on: '2099-01-01' } }])).querySelector('[data-test="next-step"]')).toBeNull();
+  });
+
+  it('offers the request when a certified ingredient still needs another certificate, with one supplier only (27 Dec 2026)', async () => {
+    const step = async (extra: Partial<ProductDetail['ingredients'][number]>): Promise<HTMLElement> => {
+      TestBed.resetTestingModule();
+      const certified = { ...PRODUCT.ingredients[0], certificate: { id: 1, status: 'approved' as const, expires_on: '2099-01-01' }, ...extra };
+      const { fixture, el } = setup({ products: { get: vi.fn(() => of({ ...PRODUCT, ingredients: [certified] })) } });
+      (TestBed.inject(ComplianceApi) as unknown as { product: ReturnType<typeof vi.fn> }).product.mockReturnValue(of([{ market: 'JAKIM', authority: 'JAKIM', status: 'red', next_expiry_on: null, reasons: [],
+        ingredients: [{ id: 3, name: certified.name, status: 'red', reasons: [], next_step: 'Ask the supplier for a certificate from a Halal Certifier this market accepts.', certificates: [] }] }]));
+      await settle(fixture);
+      return el;
+    };
+
+    const one = await step({});
+    expect(one.querySelector('[data-test="next-step"]')?.textContent).toContain('this market accepts');
+    expect(one.querySelector('[data-test="next-request"]')).not.toBeNull();
+    const two = await step({ suppliers: [{ id: 5, name: 'Acme' }, { id: 6, name: 'Other' }] });
+    expect(two.querySelector('[data-test="next-step"]')).not.toBeNull();
+    expect(two.querySelector('[data-test="next-request"]')).toBeNull();
+    const asked = await step({ open_request: { supplier: { id: 5, name: 'Acme' }, until: '2027-01-10' } });
+    expect(asked.querySelector('[data-test="next-step"]')?.textContent).toContain('Acme has your upload link until 10 Jan 2027');
   });
 
   it('edits a supplier with its full details, then refreshes the page and the dropdown', async () => {
@@ -223,7 +269,7 @@ describe('ProductDetailPage', () => {
     const { fixture, el } = setup();
     await settle(fixture);
     const compliance = TestBed.inject(ComplianceApi) as unknown as { product: ReturnType<typeof vi.fn> };
-    expect(el.querySelector('[data-test="compliance-card"]')?.textContent).toContain('No supplier linked — link a supplier');
+    expect(el.querySelector('[data-test="compliance-card"]')?.textContent).toContain('No supplier linked: add a supplier');
     const calls = compliance.product.mock.calls.length;
     await (fixture.componentInstance as unknown as { load: () => Promise<void> }).load();
     await settle(fixture);

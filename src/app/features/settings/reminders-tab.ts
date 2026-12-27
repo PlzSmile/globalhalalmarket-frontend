@@ -95,7 +95,7 @@ export function reminderLabel(days: number): string {
               </div>
               <p class="hint">We email the supplier a link to upload it, once. You can turn this off for one supplier on its page.</p>
               <mat-checkbox [checked]="d.recognitions" [disabled]="!canEdit()" (change)="set({ recognitions: $event.checked })" data-test="toggle-recognitions">
-                Email us when a certification body we rely on is about to lose recognition
+                Email us when a Halal Certifier we rely on is about to lose recognition
               </mat-checkbox>
               <p class="hint">60, 30 and 7 days before the authority's end date. Everyone also sees reminders under the bell.</p>
             </div>
@@ -113,7 +113,7 @@ export function reminderLabel(days: number): string {
           <h3 id="reminders-history">History</h3>
           @for (h of history(); track h.id) {
             <p class="history__item">
-              <strong>Edited</strong> — {{ summary(h) }}<br />
+              <strong>Edited</strong>: {{ summary(h) }}<br />
               <span class="muted">By {{ h.actor }}, {{ date(h.at) }}</span>
             </p>
           }
@@ -123,7 +123,7 @@ export function reminderLabel(days: number): string {
     </div>
   `,
   styles: `
-    .page { display: grid; gap: var(--space-4); max-width: 1040px; }
+    .page { display: grid; gap: var(--space-4); padding-top: var(--space-4); }
     .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
     .status { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-4);
       border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface);

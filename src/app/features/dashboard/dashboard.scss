@@ -68,6 +68,12 @@
 @media (min-width: 1024px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .board__item--full { grid-column: 1 / -1; } }
 .board__item { display: flex; flex-direction: column; min-width: 0; }
 .board__item > .hs-card, .board__item > .kpis { flex: 1 1 auto; margin: 0; }
+/* 27 Dec 2026 (Bilal): two cards beside each other are the same height; the shorter one spreads its rows, no empty bottom. */
+.board__item .mat-mdc-card-content { flex: 1 1 auto; }
+.board__item .fill { display: flex; flex-direction: column; }
+.fill > .bars { flex: 1; align-content: space-evenly; }
+.fill > .card-link { align-self: flex-start; }
+.fill > .summary { flex: 1; grid-template-rows: auto; grid-auto-rows: 1fr; }
 .card-link { margin-top: var(--space-4); min-height: var(--touch-target); }
 
 /* Certificates by state: label, bar, count */
@@ -170,6 +176,6 @@
 #matrix .mat-mdc-card-content { min-width: 0; }
 
 /* 21 Dec 2026: Actions list tile */
-.actions-tile { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); padding: var(--space-3) var(--space-4); color: var(--color-text); text-decoration: none; font-weight: 600; }
+.actions-tile { display: flex; align-items: center; gap: var(--space-2); min-height: var(--touch-target); padding: 0 var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-text); text-decoration: none; font-weight: 600; }
 .actions-tile:hover { text-decoration: underline; }
 .actions-tile--overdue { color: var(--color-danger-fg); }

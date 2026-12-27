@@ -68,7 +68,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
     } else if (error.status === 402) {
       // Phase 7a: the company is read-only (trial, free access or subscription ended).
       injector.get(AccessService).markReadOnly();
-      notify('Your access has ended — choose a plan to keep editing.');
+      notify('Your access has ended. Choose a plan to keep editing.');
     } else if (error.status === 422 && isPlanLimit(error.error)) {
       const data = { message: error.error.message, isOwner: auth.user()?.role === 'owner' };
       // Loaded on first use: keeps the dialog out of the first download.

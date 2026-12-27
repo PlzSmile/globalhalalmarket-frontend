@@ -27,7 +27,7 @@ export type TwoFactorDialogMode = 'setup' | 'recovery' | 'disable';
       @if (error(); as message) { <p class="notice notice--error" role="alert">{{ message }}</p> }
       @switch (step()) {
         @case ('password') {
-          <p>{{ mode === 'disable' ? 'After this, log-in codes come by email.' : 'For your security, type your current password first.' }}</p>
+          <p>{{ mode === 'disable' ? 'After this, log-in codes come by email.' : 'Type your password once more. This keeps your account safe if someone else uses this device.' }}</p>
           <form id="tf-password" (submit)="$event.preventDefault(); next()">
             <mat-form-field appearance="outline" class="full">
               <mat-label>Current password</mat-label>
@@ -37,14 +37,18 @@ export type TwoFactorDialogMode = 'setup' | 'recovery' | 'disable';
         }
         @case ('scan') {
           @let s = setup();
+          <!-- 27 Dec 2026: on a phone the QR code is on the device that should scan it, so the app opens with a tap instead. -->
           <ol class="steps">
-            <li>Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password …).</li>
-            <li>Scan this QR code, or type the key by hand.</li>
-            <li>Type the 6-digit code the app shows.</li>
+            <li>Install an authenticator app if you have none (Google Authenticator or Microsoft Authenticator, both free).</li>
+            @if (onPhone) { <li>Tap "Open my authenticator app". If nothing opens, copy the key and paste it in the app.</li> }
+            @else { <li>In the app, add an account and scan this QR code. No camera? Copy the key instead.</li> }
+            <li>Come back here and type the 6-digit code the app shows.</li>
           </ol>
           @if (s) {
-            <div class="qr"><img [src]="s.qr" width="180" height="180" alt="QR code to add Global Halal Market to your authenticator app" /></div>
+            @if (onPhone && s.uri) { <a mat-flat-button [href]="s.uri" data-test="tf-open-app">Open my authenticator app</a> }
+            @else { <div class="qr"><img [src]="s.qr" width="180" height="180" alt="QR code to add Global Halal Market to your authenticator app" /></div> }
             <p class="key">Key: <span class="mono" data-test="tf-secret">{{ s.secret }}</span></p>
+            <button mat-stroked-button type="button" class="copy-key" (click)="copyKey(s.secret)" data-test="tf-copy-key">{{ keyCopied() ? 'Key copied' : 'Copy key' }}</button>
           }
           <hs-otp-input label="Code from the authenticator app" [disabled]="busy()" [error]="wrong()" (changed)="code.set($event)" (completed)="confirm($event)" />
         }
@@ -77,6 +81,7 @@ export type TwoFactorDialogMode = 'setup' | 'recovery' | 'disable';
     .steps { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); font-size: var(--text-sm); }
     .qr { display: grid; place-items: center; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-qr-bg); border: 1px solid var(--color-border); justify-self: center; }
     .key { text-align: center; font-size: var(--text-sm); color: var(--color-text-muted); overflow-wrap: anywhere; }
+    .copy-key { justify-self: center; }
     .codes { list-style: none; margin: 0; padding: var(--space-3); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2);
       border-radius: var(--radius-md); background: var(--color-surface-muted); }
   `,
@@ -96,6 +101,18 @@ export class TwoFactorDialog {
   protected readonly wrong = signal(false);
   protected readonly copied = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  protected readonly keyCopied = signal(false);
+  protected readonly onPhone = globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false;
+
+  protected async copyKey(secret: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(secret);
+      this.keyCopied.set(true);
+    } catch {
+      this.keyCopied.set(false); // the key stays on screen to select by hand
+    }
+  }
 
   protected title(): string {
     return this.mode === 'disable' ? 'Turn off the authenticator app' : this.mode === 'recovery' ? 'New recovery codes' : 'Turn on the authenticator app';

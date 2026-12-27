@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, DOCUMENT, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, DOCUMENT, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -40,13 +40,13 @@ const EMPTY: NotificationPage = { data: [], meta: { current_page: 1, last_page: 
           }
         </div>
         @for (n of page().data; track n.id) {
-          <button type="button" class="bell__item" [class.bell__item--unread]="!n.read" (click)="open(n)" [attr.data-test]="'notification-' + n.id">
+          <button type="button" class="bell__item" [class.bell__item--unread]="!n.read" (click)="visit(n)" [attr.data-test]="'notification-' + n.id">
             <span class="bell__title">{{ n.title }}</span>
             @for (line of summary(n); track $index) { <span class="bell__line">{{ line }}</span> }
             @if (n.created_at) { <span class="bell__time"><mat-icon svgIcon="clock" aria-hidden="true" />{{ time(n.created_at) }}</span> }
           </button>
         } @empty {
-          <p class="bell__empty">No notifications yet. Reminders appear here 60, 30 and 7 days before something expires.</p>
+          <p class="bell__empty">No notifications yet. You see here when a supplier uploads a certificate, and 60, 30 and 7 days before something expires.</p>
         }
       </div>
     </mat-menu>
@@ -99,6 +99,7 @@ export class NotificationsBell implements OnInit {
   protected readonly listAlerts = computed(() => this.page().data.filter((n) => n.kind === 'recognition_lost' && !n.read));
   protected readonly redProducts = computed(() => this.listAlerts().reduce((sum, n) => sum + Math.max(1, n.products.length), 0));
   private readonly router = inject(Router);
+  private readonly trigger = viewChild(MatMenuTrigger);
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
@@ -131,8 +132,17 @@ export class NotificationsBell implements OnInit {
   protected summary(n: AppNotification): string[] {
     const lines = n.items.length > 0
       ? n.items.map((i) => `${i.title} (${i.date})`)
-      : n.products.map((p) => `${p.name} — ${p.market}`);
+      : n.products.map((p) => `${p.name}: ${p.market}`);
     return lines.length > 3 ? [...lines.slice(0, 3), `and ${lines.length - 3} more`] : lines;
+  }
+
+  /** 27 Dec 2026: a notification opens the page it is about. */
+  protected async visit(n: AppNotification): Promise<void> {
+    if (n.url?.startsWith('/app/')) {
+      this.trigger()?.closeMenu();
+      void this.router.navigateByUrl(n.url.slice('/app'.length));
+    }
+    await this.open(n).catch(() => undefined); // still unread then: it opens all the same
   }
 
   protected async open(n: AppNotification): Promise<void> {

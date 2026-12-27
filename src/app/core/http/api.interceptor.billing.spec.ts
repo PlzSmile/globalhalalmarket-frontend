@@ -44,7 +44,7 @@ describe('apiInterceptor billing answers', () => {
     backend.expectOne('/api/v1/suppliers').flush({ code: 'subscription_required', message: 'x' }, { status: 402, statusText: 'Payment Required' });
 
     expect(access.markReadOnly).toHaveBeenCalled();
-    await vi.waitFor(() => expect(snackBar.open).toHaveBeenCalledWith('Your access has ended — choose a plan to keep editing.', 'Close', expect.any(Object)));
+    await vi.waitFor(() => expect(snackBar.open).toHaveBeenCalledWith('Your access has ended. Choose a plan to keep editing.', 'Close', expect.any(Object)));
   });
 
   it('opens the plan limit dialog on 422 plan_limit, with See plans for the owner', async () => {

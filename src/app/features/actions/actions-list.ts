@@ -11,6 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { ActionsApi } from '../../core/api/actions-api';
 import { MarketsApi } from '../../core/api/markets-api';
+import { shortReason } from '../../shared/text/short-reason';
 import { onLiveChange } from '../../core/live/live-changes';
 import { ActionItem, ActionState } from '../../core/models/actions';
 import { Paginated } from '../../core/models/catalogue';
@@ -79,15 +80,15 @@ export function closedText(action: ActionItem): string {
       <p class="muted" role="status">{{ state() === 'closed' ? 'No closed actions yet.' : 'No actions match this filter.' }}</p>
     } @else {
       <mat-card appearance="outlined" class="hs-card table-card">
-        <table mat-table [dataSource]="s.page.data" class="hs-responsive-table">
+        <table mat-table [dataSource]="s.page.data" class="hs-responsive-table hs-two-lines">
           <caption class="visually-hidden">{{ state() === 'open' ? 'Open actions' : 'Closed actions' }}</caption>
           <ng-container matColumnDef="product">
             <th mat-header-cell *matHeaderCellDef scope="col">Product</th>
-            <td mat-cell *matCellDef="let a" class="hs-cell--primary">
+            <td mat-cell *matCellDef="let a" class="hs-cell--primary" [title]="a.reason ?? ''">
               @if (a.closed_at) { <a [routerLink]="['/products', a.product.id]" class="row-link">{{ a.product.name }}</a> }
               @else { <button type="button" class="row-link row-button" (click)="edit(a)" [attr.data-test]="'edit-' + a.id">{{ a.product.name }}</button> }
               <span class="subtle"> · {{ a.market.short_name }}</span>
-              @if (a.reason) { <span class="reason">{{ a.reason }}</span> }
+              @if (a.reason) { <span class="reason">{{ shortReason(a.reason) }}</span> }
             </td>
           </ng-container>
           <ng-container matColumnDef="status">
@@ -100,15 +101,15 @@ export function closedText(action: ActionItem): string {
           </ng-container>
           <ng-container matColumnDef="due">
             <th mat-header-cell *matHeaderCellDef scope="col">{{ state() === 'open' ? 'Due' : 'Closed' }}</th>
-            <td mat-cell *matCellDef="let a" [attr.data-label]="state() === 'open' ? 'Due' : 'Closed'">
+            <td mat-cell *matCellDef="let a" [attr.data-label]="state() === 'open' ? 'Due' : 'Closed'" class="date">
               @if (a.closed_at) { {{ closed(a) }} }
-              @else if (a.due_on) { <span [class.overdue]="a.overdue">{{ date(a.due_on) }}@if (a.overdue) { · overdue }</span> }
+              @else if (a.due_on) { <span [class.overdue]="a.overdue">{{ date(a.due_on) }}@if (a.overdue) { <span class="late"> overdue</span> }</span> }
               @else { <span class="subtle">Not set</span> }
             </td>
           </ng-container>
           <ng-container matColumnDef="opened">
             <th mat-header-cell *matHeaderCellDef scope="col">Opened</th>
-            <td mat-cell *matCellDef="let a" data-label="Opened">{{ date(a.opened_at) }}</td>
+            <td mat-cell *matCellDef="let a" data-label="Opened" class="date">{{ date(a.opened_at) }}</td>
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="columns"></tr>
           <tr mat-row *matRowDef="let row; columns: columns" data-test="action-row"></tr>
@@ -118,14 +119,26 @@ export function closedText(action: ActionItem): string {
     }
   `,
   styles: `
-    :host { display: grid; gap: var(--space-4); }
-    .filters { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+    :host { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+    .date { white-space: nowrap; }
+    .reason { display: block; color: var(--color-text-muted); font-size: var(--text-sm); }
+    @media (min-width: 768px) {
+      table { table-layout: fixed; width: 100%; }
+      .market-filter { max-width: 18rem; }
+      .mat-column-product { width: auto; }
+      .mat-column-status { width: 11.5rem; }
+      .mat-column-owner { width: 7.5rem; }
+      .mat-column-due, .mat-column-opened { width: 7rem; }
+      .late { display: block; font-size: var(--text-xs); }
+      .reason { font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    }
+    @media (min-width: 768px) and (max-width: 1199px) { .mat-column-opened { display: none; } .mat-column-status { width: 10rem; } .mat-column-owner { width: 6.5rem; } .mat-column-due { width: 6.5rem; } .reason { white-space: normal; } }
     .filters mat-chip-option { --mat-chip-container-height: var(--touch-target); }
-    .market-filter { width: 100%; max-width: var(--container-form); }
+    .market-filter { width: 100%; }
     .btn { min-height: var(--touch-target); }
     .row-button { background: none; border: 0; padding: 0; font: inherit; color: var(--color-link); cursor: pointer; text-align: left; min-height: var(--touch-target); }
     .row-button:hover { text-decoration: underline; }
-    .reason { display: block; color: var(--color-text-muted); font-size: var(--text-sm); }
     .subtle { color: var(--color-text-muted); }
     .overdue { color: var(--color-danger-fg); font-weight: 600; }
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
@@ -139,6 +152,8 @@ export class ActionsList implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  /** The list shows what is wrong; the advice after it is on the product page (and on hover). */
+  protected readonly shortReason = shortReason;
   protected readonly columns = ['product', 'status', 'owner', 'due', 'opened'];
   protected readonly view = signal<State>({ kind: 'loading' });
   protected readonly state = signal<ActionState>('open');

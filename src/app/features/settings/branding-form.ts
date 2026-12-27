@@ -82,7 +82,7 @@ export function logoProblem(file: { size: number; type: string }): string | null
         <input matInput type="url" formControlName="website" autocomplete="url" placeholder="https://" />
         @if (serverError(form.controls.website); as message) { <mat-error>{{ message }}</mat-error> }
       </mat-form-field>
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" class="fields__address">
         <mat-label>Address (optional)</mat-label>
         <textarea matInput formControlName="address" rows="2" autocomplete="street-address"></textarea>
         @if (serverError(form.controls.address); as message) { <mat-error>{{ message }}</mat-error> }
@@ -91,7 +91,7 @@ export function logoProblem(file: { size: number; type: string }): string | null
     </form>
   `,
   styles: `
-    :host { display: grid; gap: var(--space-4); }
+    :host { display: grid; gap: var(--space-4); container-type: inline-size; }
     .logo { display: grid; gap: var(--space-2); }
     .logo__title { margin: 0; font-size: var(--text-base); font-weight: var(--weight-semibold); }
     .logo__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
@@ -106,6 +106,7 @@ export function logoProblem(file: { size: number; type: string }): string | null
     .notice { margin: 0; }
     .fields { display: grid; gap: var(--space-1); }
     .fields mat-form-field { width: 100%; }
+    @container (min-width: 800px) { .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-4); } .fields__address, .fields__submit { grid-column: 1 / -1; } }
     .fields__submit { justify-self: start; min-height: var(--touch-target); margin-top: var(--space-2); }
     @media (max-width: 767px) { .fields__submit { justify-self: stretch; } }
   `,

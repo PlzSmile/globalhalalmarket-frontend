@@ -17,7 +17,7 @@ import { ComplianceStatus } from '../../core/models/compliance';
 import { DashboardCertificates, DashboardChange, DashboardData } from '../../core/models/dashboard';
 import { MarketOption } from '../../core/models/markets';
 import { ukDate, ukDateTime } from '../../shared/format/uk-date';
-import { EmptyState } from '../../shared/ui/empty-state';
+import { NextStep } from '../../shared/ui/next-step';
 import { ComplianceMatrix } from '../compliance/compliance-matrix';
 import { MarketsDialog } from '../markets/markets-dialog';
 import { OnboardingCard } from './onboarding-card';
@@ -25,6 +25,7 @@ import { MarketsMenu } from './markets-menu';
 
 import { Skeleton } from '../../shared/ui/skeleton';
 import { AreaChart, Sparkline } from '../../shared/ui/charts';
+import { shortReason } from '../../shared/text/short-reason';
 import { onLiveChange } from '../../core/live/live-changes';
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: DashboardData };
 
@@ -33,7 +34,7 @@ import { ActionSummary } from '../../core/models/actions';
 @Component({
   selector: 'hs-dashboard',
   imports: [Skeleton, Sparkline, AreaChart,
-    MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, MatTooltipModule, CdkDropList, CdkDrag, CdkDragHandle, RouterLink, MarketsMenu, EmptyState, OnboardingCard, ComplianceMatrix,
+    MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, MatTooltipModule, CdkDropList, CdkDrag, CdkDragHandle, RouterLink, MarketsMenu, NextStep, OnboardingCard, ComplianceMatrix,
   ],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.scss', './dashboard-edit.scss'],
@@ -63,7 +64,14 @@ export class Dashboard implements OnInit {
   protected readonly liveRefresh = onLiveChange(() => void this.load()); // keeps the data on screen while refreshing
   protected readonly allStepsDone = computed(() => {
     const s = this.state();
-    return s.kind === 'ready' && s.data.onboarding.steps.every((step) => step.status === 'done');
+    return s.kind === 'ready' && s.data.onboarding.steps.every((step) => step.status === 'done' || step.key === 'team');
+  });
+  /** Certificates waiting for a review; 0 while the checklist itself says it. */
+  protected readonly toReview = computed(() => {
+    const s = this.state();
+    if (s.kind !== 'ready') return 0;
+    const listed = s.data.onboarding.steps.some((step) => step.key === 'certificates' && step.status === 'todo');
+    return listed ? 0 : s.data.certificates.pending;
   });
 
   // 22 Dec 2026 (Bilal): the person's own arrangement of the sections (saved on the server, per person).
@@ -209,7 +217,7 @@ export class Dashboard implements OnInit {
     switch (ch.status) {
       case 'green': return 'Now compliant';
       case 'amber': return 'Expires soon';
-      case 'red': return ch.reason ?? 'Action needed';
+      case 'red': return ch.reason ? shortReason(ch.reason) : 'Action needed';
       default: return 'No longer tracked';
     }
   }

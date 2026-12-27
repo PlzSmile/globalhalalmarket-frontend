@@ -1,7 +1,7 @@
 import { ComplianceStatus } from './compliance';
 
 /** 26 Dec 2026: the supplier scorecard. Mirrors App\Enums\SupplierStanding and SupplierScorecardResource. */
-export type SupplierStanding = 'at_risk' | 'attention' | 'good' | 'unknown';
+export type SupplierStanding = 'at_risk' | 'missing' | 'attention' | 'good' | 'unknown';
 
 export interface SupplierScorecard {
   readonly standing: SupplierStanding;
@@ -20,6 +20,7 @@ export interface SupplierScorecard {
 /** null colour = no judgement yet. */
 export const STANDINGS: Readonly<Record<SupplierStanding, { readonly label: string; readonly colour: ComplianceStatus | null }>> = {
   at_risk: { label: 'At risk', colour: 'red' },
+  missing: { label: 'Certificate needed', colour: 'amber' },
   attention: { label: 'Needs attention', colour: 'amber' },
   good: { label: 'Good', colour: 'green' },
   unknown: { label: 'Not enough information', colour: null },

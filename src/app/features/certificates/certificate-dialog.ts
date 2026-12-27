@@ -29,6 +29,8 @@ import { SecurityBadge } from '../../shared/ui/security-badge';
 export interface CertificateDialogData {
   readonly certificate: CertificateDetail | null;
   readonly supplier?: NamedRef | null;
+  /** The Halal Certifier to start with instead of a typed name (27 Dec 2026). */
+  readonly body?: NamedRef;
 }
 
 type Picked<T> = T | string;
@@ -93,29 +95,29 @@ function picked(control: AbstractControl<Picked<NamedRef>>): ValidationErrors | 
           <mat-form-field appearance="outline">
             <mat-label>Issued by</mat-label>
             <input matInput formControlName="body_name_other" maxlength="160" data-test="issued-by" />
-            <mat-hint>The certification body named on the certificate.</mat-hint>
+            <mat-hint>Who issued the certificate, as named on it.</mat-hint>
             @if (form.controls.body_name_other.hasError('required')) { <mat-error>Enter who issued the certificate.</mat-error> }
             @else if (serverError(form.controls.body_name_other); as m) { <mat-error>{{ m }}</mat-error> }
           </mat-form-field>
         } @else if (!useOtherBody()) {
           <mat-form-field appearance="outline">
-            <mat-label>Certification body</mat-label>
+            <mat-label>Halal Certifier</mat-label>
             <input matInput formControlName="certification_body_id" [matAutocomplete]="bodyAuto" autocomplete="off" />
             <mat-autocomplete #bodyAuto="matAutocomplete" [displayWith]="displayName">
               @for (b of bodyOptions(); track b.id) {
                 <mat-option [value]="b">{{ b.name }}@if (b.country) { <span class="muted"> · {{ b.country.name }}</span> }</mat-option>
               }
             </mat-autocomplete>
-            @if (form.controls.certification_body_id.hasError('picked')) { <mat-error>Choose the certification body from the list.</mat-error> }
+            @if (form.controls.certification_body_id.hasError('picked')) { <mat-error>Choose the Halal Certifier from the list.</mat-error> }
             @else if (serverError(form.controls.certification_body_id); as m) { <mat-error>{{ m }}</mat-error> }
           </mat-form-field>
           <button mat-button type="button" class="btn link" (click)="useOtherBody.set(true)" data-test="other-body">Not in the list? Type the name</button>
         } @else {
           <mat-form-field appearance="outline">
-            <mat-label>Certification body name</mat-label>
+            <mat-label>Halal Certifier name</mat-label>
             <input matInput formControlName="body_name_other" maxlength="160" />
             <mat-hint>Certificates from bodies that no authority lists count as not recognised.</mat-hint>
-            @if (form.controls.body_name_other.hasError('required')) { <mat-error>Type the certification body's name.</mat-error> }
+            @if (form.controls.body_name_other.hasError('required')) { <mat-error>Type the name of the Halal Certifier.</mat-error> }
             @else if (serverError(form.controls.body_name_other); as m) { <mat-error>{{ m }}</mat-error> }
           </mat-form-field>
           <button mat-button type="button" class="btn link" (click)="useOtherBody.set(false)">Search our list instead</button>
@@ -207,7 +209,7 @@ export class CertificateDialog implements OnInit {
   protected readonly formError = signal<string | null>(null);
   protected readonly ingredientsError = signal<string | null>(null);
   protected readonly file = signal<File | null>(null);
-  protected readonly useOtherBody = signal(!!this.data.certificate?.body_name_other);
+  protected readonly useOtherBody = signal(!!this.data.certificate?.body_name_other && !this.data.body);
   protected readonly types = CERTIFICATE_TYPES;
   protected readonly type = signal<CertificateType>(this.data.certificate?.type ?? 'halal');
   protected readonly isHalal = computed(() => this.type() === 'halal');
@@ -216,8 +218,8 @@ export class CertificateDialog implements OnInit {
     type: this.fb.control<CertificateType>(this.data.certificate?.type ?? 'halal'),
     type_name: [this.data.certificate?.type_name ?? '', [Validators.maxLength(80)]],
     supplier_id: this.fb.control<Picked<NamedRef>>(this.data.certificate?.supplier ?? this.data.supplier ?? '', picked),
-    certification_body_id: this.fb.control<Picked<NamedRef | BodyOption>>(this.data.certificate?.body ?? ''),
-    body_name_other: [this.data.certificate?.body_name_other ?? '', [Validators.maxLength(160)]],
+    certification_body_id: this.fb.control<Picked<NamedRef | BodyOption>>(this.data.body ?? this.data.certificate?.body ?? ''),
+    body_name_other: [this.data.body ? '' : (this.data.certificate?.body_name_other ?? ''), [Validators.maxLength(160)]],
     other_ingredient: this.fb.control<Picked<NamedRef>>(''),
     certificate_number: [this.data.certificate?.certificate_number ?? '', [Validators.maxLength(60)]],
     scope: [this.data.certificate?.scope ?? '', [Validators.maxLength(500)]],
@@ -285,6 +287,10 @@ export class CertificateDialog implements OnInit {
       }
       if (r.certificate_number && empty(c.certificate_number.value)) {
         c.certificate_number.setValue(r.certificate_number);
+        filled++;
+      }
+      if (r.scope && empty(c.scope.value)) {
+        c.scope.setValue(r.scope);
         filled++;
       }
       if (r.issued_on && empty(c.issued_on.value)) {

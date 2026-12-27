@@ -1,11 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { IngredientsApi } from '../../core/api/ingredients-api';
@@ -28,13 +27,14 @@ import { SupplierScorecard } from '../../core/models/scorecard';
 import { SupplierScorecardCard } from './supplier-scorecard-card';
 import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from './supplier-dialog';
 
+import { NextStep } from '../../shared/ui/next-step';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { onLiveChange } from '../../core/live/live-changes';
 type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'ready'; supplier: SupplierDetail };
 
 @Component({
   selector: 'hs-supplier-detail',
-  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, CertificateStatusBadge, RequestIngredients, SupplierQuestionsCard, SupplierScorecardCard],
+  imports: [NextStep, Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, LinkPicker, CertificateStatusBadge, RequestIngredients, SupplierQuestionsCard, SupplierScorecardCard],
   template: `
     <a routerLink="/suppliers" class="back">← All suppliers</a>
     @let s = state();
@@ -71,6 +71,14 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
         </div>
       </header>
 
+      <!-- 27 Dec 2026 (Bilal): what to do next with this supplier, before everything else. -->
+      @if (nextStep(); as next) {
+        <hs-next-step [text]="next.text" [heading]="next.wait ? 'Waiting for the supplier' : 'Next step'" [tone]="next.wait ? 'wait' : 'todo'">
+          @if (next.certificateId) { <a mat-flat-button class="btn" [routerLink]="['/certificates', next.certificateId]" data-test="next-review">Review certificate</a> }
+          @if (next.request) { <button mat-flat-button type="button" class="btn" (click)="requestCertificates()" [disabled]="busy()" data-test="next-request"><mat-icon svgIcon="mail" /> Request from supplier</button> }
+        </hs-next-step>
+      }
+
       @if (scorecard(); as card) { <hs-supplier-scorecard-card [scorecard]="card" [busy]="busy()" (followedUp)="followUp(card)" /> }
 
       @let facts = details(supplier);
@@ -84,7 +92,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
         </mat-card-content></mat-card>
       }
 
-      <!-- Two cards per row on large screens (ingredients | certificates); upload requests live in the certificates card (4 Nov 2026). -->
+      <!-- Upload requests live in the certificates card (4 Nov 2026). -->
       <div class="cards">
       <mat-card appearance="outlined" class="hs-card">
         <mat-card-header><mat-card-title><h2 class="card-title">Ingredients it supplies</h2></mat-card-title></mat-card-header>
@@ -110,26 +118,14 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
       <mat-card appearance="outlined" class="hs-card cards__certificates" data-test="supplier-certificates">
         <mat-card-header><mat-card-title><h2 class="card-title">Certificates History</h2></mat-card-title></mat-card-header>
         <mat-card-content>
-          <!-- 4 Nov 2026 (Bilal): one button, two ways: ask the supplier by email, or add the PDF yourself. -->
-          <button mat-stroked-button type="button" class="btn" [matMenuTriggerFor]="addMenu" [disabled]="busy()" data-test="add-supplier-certificate">
-            <mat-icon svgIcon="plus" /> Add certificate <mat-icon svgIcon="chevron-down" iconPositionEnd />
-          </button>
-          <mat-menu #addMenu="matMenu" class="add-menu">
-            <button mat-menu-item type="button" (click)="requestCertificates()" [disabled]="supplier.ingredients.length === 0" data-test="request-certificates">
-              <mat-icon svgIcon="mail" />
-              <span class="menu-option">
-                <span class="menu-option__title">Request from supplier</span>
-                <span class="menu-option__hint">{{ supplier.ingredients.length === 0 ? 'Link ingredients to this supplier first' : 'Send an upload link by email' }}</span>
-              </span>
-            </button>
-            <button mat-menu-item type="button" (click)="addCertificate()" data-test="add-manually">
-              <mat-icon svgIcon="file" />
-              <span class="menu-option">
-                <span class="menu-option__title">Add manually</span>
-                <span class="menu-option__hint">Upload the PDF yourself</span>
-              </span>
-            </button>
-          </mat-menu>
+          <!-- 27 Dec 2026: both ways in the open (they were inside one "Add certificate" menu): ask by email, or upload the PDF. -->
+          <div class="actions">
+            <button mat-stroked-button type="button" class="btn" (click)="requestCertificates()" [disabled]="busy() || supplier.ingredients.length === 0" data-test="request-certificates"><mat-icon svgIcon="mail" /> Request from supplier</button>
+            <button mat-stroked-button type="button" class="btn" (click)="addCertificate()" [disabled]="busy()" data-test="add-manually"><mat-icon svgIcon="upload" /> Upload PDF</button>
+          </div>
+          @if (supplier.ingredients.length === 0) { <p class="muted" data-test="request-hint">To ask by email, first add an ingredient this supplier sells you.</p> }
+          <div class="history" [class.history--two]="requests().length"><div>
+          @if (requests().length) { <h3 class="sub-title">Certificates</h3> }
           @if (supplier.certificates?.length) {
             <ul class="rows">
               @for (certificate of supplier.certificates; track certificate.id) {
@@ -147,8 +143,10 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           } @else {
             <p class="muted">No certificates yet.</p>
           }
+          </div>
 
           @if (requests().length) {
+            <div>
             <h3 class="sub-title">Requests sent</h3>
             <ul class="rows" data-test="upload-requests">
               @for (item of requests(); track item.id) {
@@ -177,7 +175,9 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
                 </li>
               }
             </ul>
+            </div>
           }
+          </div>
         </mat-card-content>
       </mat-card>
       @if (questionnaires().length) { <hs-supplier-questions-card [questionnaires]="questionnaires()" [supplierName]="supplier.name" /> }
@@ -203,8 +203,10 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     .facts dt { font-size: var(--text-sm); color: var(--color-text-muted); }
     .facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
     .cards { display: grid; gap: var(--space-4); align-items: start; }
-    /* The questions sit under the ingredients, beside the longer certificates card. */
-    @media (min-width: 1200px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; } .cards__certificates { grid-column: 2; grid-row: 1 / span 2; } }
+    /* 27 Dec 2026 (Bilal, no empty space): cards in full width; certificates and the requests sent side by side inside their card. */
+    .history { display: grid; gap: var(--space-4) var(--space-6); align-items: start; }
+    .history > div { min-width: 0; }
+    @media (min-width: 1200px) { .history--two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .history--two .sub-title { margin-top: var(--space-4); } }
     .rows { list-style: none; margin: var(--space-4) 0 0; padding: 0; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); border-top: 1px solid var(--color-border); padding-block: var(--space-1); }
     .cert-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
@@ -214,16 +216,13 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     .link-state--open { color: var(--color-success-fg); }
     .link-state--expired { color: var(--color-warning-fg); }
     .link-state--closed { color: var(--color-text-muted); }
-    .link-actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); }
-    .sub-title { font-size: var(--text-base); margin: var(--space-5) 0 0; }
+    .link-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .sub-title { font-size: var(--text-base); margin: var(--space-4) 0 0; }
     .email-line { display: inline-flex; align-items: center; gap: var(--space-1); overflow-wrap: anywhere; }
     .email-line mat-icon { width: 16px; height: 16px; flex: none; }
     .email-line--sent mat-icon { color: var(--color-success-fg); }
     .email-line--failed { color: var(--color-danger-fg); }
     .email-line--not_sent { color: var(--color-text-muted); }
-    .menu-option { display: grid; line-height: 1.3; padding-block: var(--space-1); }
-    .menu-option__title { font-weight: var(--weight-semibold); }
-    .menu-option__hint { font-size: var(--text-sm); color: var(--color-text-muted); }
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -253,6 +252,22 @@ export class SupplierDetailPage implements OnInit {
   protected readonly scorecard = signal<SupplierScorecard | null>(null);
   protected readonly reasonText = CLOSED_REASON_TEXT;
   protected readonly searchIngredients = (text: string): Observable<readonly NamedRef[]> => this.ingredients.search(text);
+
+  /** 27 Dec 2026 (Bilal): the first thing to do with this supplier; null when nothing is needed. */
+  protected readonly nextStep = computed<{ text: string; certificateId?: number; request?: boolean; wait?: boolean } | null>(() => {
+    const s = this.state();
+    if (s.kind !== 'ready') return null;
+    const { name, ingredients, certificates } = s.supplier;
+    const waiting = certificates?.find((c) => c.status === 'pending' && !c.archived_at);
+    if (waiting) return { text: `A certificate from ${name} is waiting for your review. Check it, then approve it.`, certificateId: waiting.id };
+    if (ingredients.length === 0) return { text: `Add the ingredients ${name} sells you. Then ask for the halal certificate.` };
+    const link = this.requests().find((r) => r.status === 'open');
+    if (link) return { text: `${name} has your upload link until ${ukDate(link.expires_at)}. You get an email and a bell message when something arrives.`, wait: true };
+    const counts = this.scorecard()?.certificates;
+    if (counts && counts.missing > 0) return { text: `Ask ${name} for the halal certificate. They get an email with a link to upload it; no account needed.`, request: true };
+    if (counts && counts.expired + counts.expiring > 0) return { text: `A certificate from ${name} ${counts.expired > 0 ? 'has expired' : 'expires soon'}. Ask for the new one.`, request: true };
+    return null;
+  });
 
   private get supplierId(): number {
     return Number(this.id());

@@ -218,12 +218,28 @@ html.cdk-global-scrollblock { overflow-y: hidden; scrollbar-gutter: stable; }
   .hs-list-head > .hs-list-head__actions { justify-content: flex-start; }
 }
 
+/* Filter chips: 8px between rows, no more (Material keeps 16px, which left wide gaps on a phone; 27 Dec 2026). */
+.mdc-evolution-chip-set .mdc-evolution-chip-set__chips .mat-mdc-standard-chip { margin-block: 4px; }
+
 /* Small grey name tags (ingredients on the list pages). */
 .hs-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .hs-tag { display: inline-flex; align-items: center; padding: var(--space-half) var(--space-2); border-radius: var(--radius-pill);
   background: var(--color-surface-muted); border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
   font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--color-text-muted); white-space: nowrap; }
 .hs-tag--count { background: var(--color-primary-soft); color: var(--color-primary); border-color: transparent; font-weight: var(--weight-semibold); }
+
+/* List tables (27 Dec 2026, Bilal): every row the same height, two lines at most. */
+@media (min-width: 768px) {
+  .hs-two-lines .mat-mdc-cell { height: 56px; padding-block: var(--space-1); padding-inline: var(--space-3); line-height: 1.35; vertical-align: middle; }
+  .hs-two-lines .mat-mdc-header-cell { padding-inline: var(--space-3); }
+  .hs-two-lines .mat-mdc-cell:first-child, .hs-two-lines .mat-mdc-header-cell:first-child { padding-inline-start: var(--space-4); }
+  .hs-two-lines .mat-mdc-cell:last-child, .hs-two-lines .mat-mdc-header-cell:last-child { padding-inline-end: var(--space-5); } /* clear of the How to use tab */
+  /* The name is one compact line; the whole cell is its tap area. */
+  .hs-two-lines .hs-cell--primary { position: relative; }
+  .hs-two-lines .mat-mdc-cell .row-link { min-height: 0; display: inline; }
+  .hs-two-lines .row-link::after { content: ''; position: absolute; inset: 0; }
+  .hs-two-lines .hs-tag { display: inline-block; max-width: min(100%, 11rem); overflow: hidden; text-overflow: ellipsis; }
+}
 
 /* Entrance: content fades up softly when a page opens (off with reduced motion: durations are 0). */
 @keyframes hs-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -265,6 +281,8 @@ html.cdk-global-scrollblock { overflow-y: hidden; scrollbar-gutter: stable; }
 .auth-form mat-form-field { width: 100%; }
 .auth-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; min-height: var(--touch-target); }
 .auth-submit { width: 100%; min-height: var(--touch-target); margin-top: var(--space-2); }
+.auth-legal { margin: 0; text-align: center; font-size: var(--text-sm); color: var(--color-text-muted); }
+.auth-legal a { padding-block: var(--space-2); }
 .auth-footer { margin: var(--space-4) 0 0; text-align: center; color: var(--color-text-muted); }
 /* Standalone links on auth screens are touch targets too (≥ 44px). */
 .auth-footer a, .auth-row a { display: inline-flex; align-items: center; min-height: var(--touch-target); }

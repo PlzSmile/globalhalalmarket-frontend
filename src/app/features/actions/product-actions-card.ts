@@ -22,14 +22,17 @@ import { ActionDialog, ActionDialogData } from './action-dialog';
       <mat-card appearance="outlined" class="hs-card" data-test="product-actions">
         <mat-card-header><mat-card-title><h2 class="card-title">Actions</h2></mat-card-title></mat-card-header>
         <mat-card-content class="actions">
+          @if (open().length) { <p class="muted" data-test="actions-help">One line for each market that needs work. Choose who does it and by when. It closes by itself when the problem is fixed.</p> }
+          @if (sharedReason(); as reason) { <p data-test="shared-reason"><strong>The same in every market:</strong> {{ reason }}</p> }
           @for (a of open(); track a.id) {
             <div class="action" [attr.data-test]="'product-action-' + a.id">
               <div class="action__text">
                 <strong>{{ a.market.short_name }}</strong>
-                <span>{{ a.owner?.name ?? 'No owner' }} · @if (a.due_on) { <span [class.overdue]="a.overdue">due {{ date(a.due_on) }}@if (a.overdue) { , overdue }</span> } @else { no due date }</span>
+                @if (a.reason && !sharedReason()) { <span>{{ a.reason }}</span> }
+                <span class="note">{{ a.owner?.name ?? 'No owner' }} · @if (a.due_on) { <span [class.overdue]="a.overdue">due {{ date(a.due_on) }}@if (a.overdue) { , overdue }</span> } @else { no due date }</span>
                 @if (a.note) { <span class="note">{{ a.note }}</span> }
               </div>
-              <button mat-stroked-button type="button" class="btn" (click)="edit(a)" [attr.data-test]="'edit-product-action-' + a.id">Edit</button>
+              <button mat-stroked-button type="button" class="btn" (click)="edit(a)" [attr.data-test]="'edit-product-action-' + a.id">{{ a.owner ? 'Edit' : 'Assign' }}</button>
             </div>
           } @empty {
             <p class="muted">No open actions for this product.</p>
@@ -42,11 +45,13 @@ import { ActionDialog, ActionDialogData } from './action-dialog';
     }
   `,
   styles: `
+    .card-title { font-size: var(--text-xl); }
     .actions { display: grid; gap: var(--space-3); }
     .action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
     .action__text { display: grid; gap: var(--space-half); }
     .note { color: var(--color-text-muted); }
     .overdue { color: var(--color-danger-fg); font-weight: 600; }
+    .actions p { margin: 0; }
     .muted { margin: 0; color: var(--color-text-muted); }
     .btn { min-height: var(--touch-target); }
   `,
@@ -60,6 +65,11 @@ export class ProductActionsCard implements OnInit {
 
   protected readonly actions = signal<readonly ActionItem[]>([]);
   protected readonly open = computed(() => this.actions().filter((a) => a.closed_at === null));
+  /** Said once when all open markets have the same reason. */
+  protected readonly sharedReason = computed(() => {
+    const reasons = this.open().map((a) => a.reason);
+    return reasons.length > 1 && reasons.every((r) => r === reasons[0]) ? reasons[0] : null;
+  });
   protected readonly closedCount = computed(() => this.actions().length - this.open().length);
 
   protected readonly liveRefresh = onLiveChange(() => void this.load());

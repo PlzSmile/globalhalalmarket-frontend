@@ -21,13 +21,14 @@ let nextId = 0;
   selector: 'hs-compliance-breakdown',
   imports: [RouterLink, MatButtonModule, StatusBadge],
   template: `
-    @for (m of visible(); track m.market) {
-      <section class="market" [class]="'market market--' + m.market" [attr.aria-labelledby]="uid + '-' + m.market">
+    @for (g of groups(); track g.first.market) {
+      @let m = g.first;
+      <section class="market" [class]="g.markets.length > 1 ? 'market' : 'market market--' + m.market" [attr.aria-labelledby]="uid + '-' + m.market">
         <header class="market__top">
-          <h3 class="market__title" [id]="uid + '-' + m.market">{{ label(m.market) }}</h3>
+          <h3 class="market__title" [id]="uid + '-' + m.market">{{ g.title }}</h3>
           @if (m.status; as status) { <hs-status-badge [status]="status" [detail]="detail(status, m.next_expiry_on)" /> } @else { <span class="muted">Not calculated yet</span> }
         </header>
-        @let marketReasons = shown(m.reasons);
+        @let marketReasons = own(m);
         @if (marketReasons.length) {
           <ul class="reasons">@for (r of marketReasons; track $index) { <li>{{ r }}</li> }</ul>
         }
@@ -42,6 +43,7 @@ let nextId = 0;
               @if (reasons.length) {
                 <ul class="reasons reasons--small">@for (r of reasons; track $index) { <li>{{ r }}</li> }</ul>
               }
+              @if (i.next_step && i.status !== 'green') { <p class="todo" data-test="ingredient-next"><strong>Next step:</strong> {{ i.next_step }}</p> }
               @for (c of i.certificates; track c.id) {
                 <div class="cert" data-test="certificate">
                   <p class="cert__title"><a [routerLink]="['/certificates', c.id]">{{ c.body }}</a> · {{ c.supplier }} · expires {{ date(c.expires_on) }}</p>
@@ -81,14 +83,18 @@ let nextId = 0;
     @media (min-width: 1200px) { .ingredients { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .ingredient { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-3); border-radius: var(--radius-md);
       border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); background: color-mix(in srgb, var(--color-surface-muted) 45%, var(--color-surface)); }
+    .ingredient:last-child:nth-child(odd) { grid-column: 1 / -1; } /* no empty half beside the last one */
+    .market__top hs-status-badge { justify-items: end; text-align: end; }
     .ingredient__name { font-weight: var(--weight-semibold); }
     .cert { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); border-radius: var(--radius-md); background: var(--color-surface); }
     .cert__title { margin: 0; font-size: var(--text-sm); }
-    .cert__title a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+    .cert__title a { position: relative; }
+    .cert__title a::after { content: ''; position: absolute; inset-inline: 0; top: 50%; height: var(--touch-target); transform: translateY(-50%); } /* full tap area, no extra space */
     .scopes { display: grid; gap: var(--space-2); margin: 0; grid-template-columns: minmax(0, 1fr); }
     .scopes dt { color: var(--color-text-subtle); font-size: var(--text-xs); }
     .scopes dd { margin: 0; font-size: var(--text-sm); }
     @media (min-width: 768px) { .scopes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .todo { margin: 0; font-size: var(--text-sm); }
     .decision { margin: 0; font-size: var(--text-sm); }
     .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
     .btn { min-height: var(--touch-target); }
@@ -97,7 +103,6 @@ let nextId = 0;
 })
 export class ComplianceBreakdown {
   readonly markets = input.required<readonly MarketBreakdown[]>();
-  protected readonly label = marketLabel;
 
   /** Show only this market (the matrix cell that was tapped). */
   readonly market = input<AuthorityCode | null>(null);
@@ -115,6 +120,21 @@ export class ComplianceBreakdown {
     const only = this.market();
     return only ? this.markets().filter((m) => m.market === only) : this.markets();
   });
+  /** 27 Dec 2026: markets with exactly the same story and no certificate to compare share one panel instead of repeating it. */
+  protected readonly groups = computed(() => {
+    const groups = new Map<string, { first: MarketBreakdown; markets: MarketBreakdown[]; title: string }>();
+    for (const m of this.visible()) {
+      const key = m.ingredients.some((i) => i.certificates.length) ? m.market : JSON.stringify([m.status, m.next_expiry_on, m.reasons, m.ingredients]);
+      const group = groups.get(key);
+      if (group) {
+        group.markets.push(m);
+        group.title += ', ' + marketLabel(m.market);
+      } else {
+        groups.set(key, { first: m, markets: [m], title: marketLabel(m.market) });
+      }
+    }
+    return [...groups.values()];
+  });
   protected readonly date = ukDate;
 
   protected detail(status: ComplianceStatus, next: string | null): string | null {
@@ -126,6 +146,12 @@ export class ComplianceBreakdown {
     return reasons.filter((r) => !/scope not checked/i.test(r));
   }
 
+  /** The market's own reasons: the ones an ingredient below already says are left out. */
+  protected own(market: MarketBreakdown): readonly string[] {
+    const below = market.ingredients.flatMap((i) => i.reasons);
+    return this.shown(market.reasons).filter((r) => !below.some((b) => r.endsWith(b)));
+  }
+
   protected scopes(certificate: BreakdownCertificate): string {
     return certificate.authority_scopes?.length ? certificate.authority_scopes.join(', ') : 'Not published by the authority';
   }
@@ -135,7 +161,7 @@ export class ComplianceBreakdown {
       return 'Scope not checked yet';
     }
     const what = check.result === 'covers' ? 'Scope covers this market' : 'Scope does not cover this market';
-    return `${what} — ${check.by ?? 'Someone'}, ${ukDate(check.at)}${check.note ? ` · “${check.note}”` : ''}`;
+    return `${what}: ${check.by ?? 'Someone'}, ${ukDate(check.at)}${check.note ? ` · “${check.note}”` : ''}`;
   }
 
   protected async check(market: MarketBreakdown, certificate: BreakdownCertificate): Promise<void> {

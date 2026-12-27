@@ -36,6 +36,13 @@ describe('ProductActionsCard', () => {
     expect(el.textContent).toContain('Closed actions: 1');
   });
 
+  it('says a shared reason once and offers Assign while nobody owns it (27 Dec 2026)', async () => {
+    const a = { ...ACTION, reason: 'Gelatin · Acme: no approved certificate', owner: null };
+    const { el } = await setup([a, { ...a, id: 9 }]);
+    expect(el.textContent?.split('no approved certificate').length).toBe(2);
+    expect(el.querySelector('[data-test="edit-product-action-9"]')?.textContent).toContain('Assign');
+  });
+
   it('is hidden when the product never needed an action', async () => {
     const { el } = await setup([]);
 

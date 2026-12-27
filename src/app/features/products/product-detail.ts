@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, firstValueFrom, map } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,6 +33,7 @@ import { ProductDialog, ProductDialogData } from './product-dialog';
 import { ShareDialog, ShareDialogData } from './share-dialog';
 import { ShipmentDialog, ShipmentDialogData } from './shipment-dialog';
 
+import { NextStep } from '../../shared/ui/next-step';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { onLiveChange } from '../../core/live/live-changes';
 import { marketLabel } from '../../core/models/markets';
@@ -49,7 +50,7 @@ export function supplierLines(s: SupplierExtras & Pick<SupplierOption, 'country'
 
 @Component({
   selector: 'hs-product-detail',
-  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, ComplianceBreakdown, ComplianceHistory, ProductActionsCard],
+  imports: [NextStep, Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, ComplianceBreakdown, ComplianceHistory, ProductActionsCard],
   templateUrl: './product-detail.html',
   styles: `
     :host { display: grid; gap: var(--space-4); }
@@ -68,6 +69,7 @@ export function supplierLines(s: SupplierExtras & Pick<SupplierOption, 'country'
     @media (min-width: 1200px) { .ingredients { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .ingredient { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-3); border-radius: var(--radius-md);
       border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); background: color-mix(in srgb, var(--color-surface-muted) 45%, var(--color-surface)); }
+    .ingredient:last-child:nth-child(odd) { grid-column: 1 / -1; } /* no empty half beside the last one */
     .history { display: grid; gap: var(--space-3); }
     .section-title { font-size: var(--text-lg); }
     .ingredient__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
@@ -77,7 +79,8 @@ export function supplierLines(s: SupplierExtras & Pick<SupplierOption, 'country'
     .suppliers { list-style: none; margin: 0; padding: 0; display: grid; }
     .supplier { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); padding-block: var(--space-1); border-top: 1px solid var(--color-border); }
     .supplier__name { display: inline-flex; align-items: center; min-height: var(--touch-target); min-width: 0; overflow-wrap: anywhere; font-weight: var(--weight-semibold); }
-    .supplier__actions { display: inline-flex; align-items: center; gap: var(--space-2); }
+    .ingredient__review { display: inline-flex; align-items: center; min-height: var(--touch-target); margin-inline-start: var(--space-2); font-weight: var(--weight-semibold); }
+    .supplier__actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
     .compliance-error { display: grid; gap: var(--space-3); justify-items: start; }
   `,
@@ -86,6 +89,7 @@ export function supplierLines(s: SupplierExtras & Pick<SupplierOption, 'country'
 export class ProductDetailPage implements OnInit {
   readonly id = input.required<string>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly products = inject(ProductsApi);
   private readonly ingredients = inject(IngredientsApi);
   private readonly suppliers = inject(SuppliersApi);
@@ -185,11 +189,46 @@ export class ProductDetailPage implements OnInit {
     }
   }
 
-  /** Information only — the red/amber/green rules come in Phase 6. */
+  /** 27 Dec 2026 (Bilal): the first thing to do for this product, in the order a customer works; null when all is fine. */
+  protected readonly nextStep = computed<{ text: string; supplier?: NamedRef; certificateId?: number; waitFor?: NamedRef } | null>(() => {
+    const s = this.state();
+    if (s.kind !== 'ready') return null;
+    const list = s.product.ingredients;
+    if (list.length === 0) return { text: 'Add the ingredients of this product. Then choose who supplies each one.' };
+    const pending = list.find((i) => i.pending_certificate_id);
+    if (pending?.pending_certificate_id) {
+      return { text: `A certificate for ${pending.name} is waiting for your review. Check it, then approve it.`, certificateId: pending.pending_certificate_id };
+    }
+    const alone = list.find((i) => i.suppliers.length === 0);
+    if (alone) return { text: `Choose who supplies ${alone.name}: use "Add supplier" below.` };
+    const needs = list.filter((i) => !i.certificate || this.certificateExpired(i));
+    const bare = needs.find((i) => !i.open_request);
+    if (bare) {
+      const supplier = bare.suppliers[0];
+      return { text: bare.certificate
+        ? `The certificate for ${bare.name} has expired. Ask ${supplier.name} for the new one, or upload it yourself.`
+        : `Get the halal certificate for ${bare.name}. Ask ${supplier.name} by email, or upload the PDF yourself. `.trim(), supplier };
+    }
+    const asked = needs[0]?.open_request;
+    if (asked) return { text: `${asked.supplier.name} has your upload link until ${ukDate(asked.until)}. You get an email and a bell message when the certificate for ${needs[0].name} arrives.`, waitFor: asked.supplier };
+    const b = this.breakdown();
+    for (const m of b.kind === 'ready' ? b.markets : []) {
+      const i = m.status === 'green' ? undefined : m.ingredients.find((x) => x.next_step && x.status !== 'green');
+      if (i?.next_step) {
+        // The buttons only when there is one supplier: with more, the reasons below name the one to ask.
+        const item = i.next_step.startsWith('Ask the supplier') ? list.find((x) => x.id === i.id && x.suppliers.length === 1) : undefined;
+        if (item?.open_request) return { text: `${item.open_request.supplier.name} has your upload link until ${ukDate(item.open_request.until)}. You get an email and a bell message when the new certificate for ${i.name} arrives.`, waitFor: item.open_request.supplier };
+        return { text: `${i.name}, ${marketLabel(m.market)}: ${i.next_step}`, supplier: item?.suppliers[0] };
+      }
+    }
+    return null;
+  });
+
+  /** One line under each ingredient; the red, amber and green result has its own card. */
   protected certificateText(ingredient: ProductIngredient): string {
     const certificate = ingredient.certificate;
     if (!certificate) {
-      return 'No approved certificate';
+      return ingredient.pending_certificate_id ? 'A certificate is waiting for your review.' : ingredient.open_request ? `Requested from ${ingredient.open_request.supplier.name}. Waiting for the upload.` : 'No approved certificate yet.';
     }
     return this.certificateExpired(ingredient)
       ? `Certificate expired on ${ukDate(certificate.expires_on)}`
@@ -230,7 +269,7 @@ export class ProductDetailPage implements OnInit {
     let created: SupplierDetail | undefined;
     if ('name' in target) {
       const data: SupplierDialogData = { supplier: null, name: target.name };
-      created = await firstValueFrom(this.dialog.open<SupplierDialog, SupplierDialogData, SupplierDetail>(SupplierDialog, { data, ...SUPPLIER_DIALOG_SIZE }).afterClosed());
+      created = await firstValueFrom(this.dialog.open<SupplierDialog, SupplierDialogData, SupplierDetail>(SupplierDialog, { data, ...SUPPLIER_DIALOG_SIZE, restoreFocus: false }).afterClosed()); // focus back in the picker opened its list again
       if (!created) {
         return;
       }
@@ -239,7 +278,11 @@ export class ProductDetailPage implements OnInit {
     await this.run(async () => {
       await firstValueFrom(this.ingredients.linkSupplier(ingredient.id, link));
       await this.load();
-      this.notify(`${created?.name ?? 'Supplier'} added to ${ingredient.name}. Next: press Add certificate.`);
+      this.notify(`${created?.name ?? 'Supplier'} added to ${ingredient.name}. Next: ask for the certificate.`);
+      if (created) {
+        const id = created.id;
+        setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(`[data-test="request-${ingredient.id}-${id}"]`)?.focus());
+      }
     }, 'The supplier could not be added. Please try again.');
   }
 
@@ -285,7 +328,7 @@ export class ProductDetailPage implements OnInit {
     await this.run(async () => {
       const [detail, requests] = await Promise.all([firstValueFrom(this.suppliers.get(supplier.id)), firstValueFrom(this.uploads.list(supplier.id))]);
       const data: UploadRequestDialogData = { supplier: detail, hasOpenLink: requests.some((r) => r.status === 'open') };
-      this.dialog.open(UploadRequestDialog, { data, ...UPLOAD_REQUEST_DIALOG_SIZE });
+      this.dialog.open(UploadRequestDialog, { data, ...UPLOAD_REQUEST_DIALOG_SIZE }).afterClosed().subscribe(() => void this.load(true)); // now it waits for the supplier
     }, 'The request could not be opened. Please try again.');
   }
 

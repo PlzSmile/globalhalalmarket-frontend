@@ -40,9 +40,13 @@ const TABS = ['profile', 'team', 'markets', 'reminders', 'billing', 'branding', 
   `,
   styles: `
     .page-title { font-size: var(--text-2xl); margin: 0 0 var(--space-4); }
-    :host ::ng-deep .settings-grid { display: grid; gap: var(--space-4); padding-top: var(--space-4); max-width: var(--container-narrow); }
+    :host ::ng-deep .settings-grid { display: grid; gap: var(--space-4); padding-top: var(--space-4); }
     :host ::ng-deep .settings-form { display: grid; gap: var(--space-2); justify-items: start; }
     :host ::ng-deep .settings-form mat-form-field { width: 100%; }
+    @media (min-width: 1200px) { /* two fields in a row, so the page has no empty third */
+      :host ::ng-deep .settings-form { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-4); }
+      :host ::ng-deep .settings-form > :not(mat-form-field) { grid-column: 1 / -1; }
+    }
     :host ::ng-deep .team__invite { margin-inline-start: auto; min-height: var(--touch-target); }
     :host ::ng-deep .team__role { min-width: 8rem; }
     :host ::ng-deep .team__invites { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }

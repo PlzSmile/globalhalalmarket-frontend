@@ -37,9 +37,9 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
             <p class="billing__line">
               @switch (b.state) {
                 @case ('trial') { Free trial with everything in {{ b.plan_label }}, until {{ b.ends_on | date: 'd MMMM y' }} }
-                @case ('free') { Free {{ b.plan_label }} plan@if (b.ends_on) { — ends on {{ b.ends_on | date: 'd MMMM y' }}} }
+                @case ('free') { Free {{ b.plan_label }} plan@if (b.ends_on) {, ends on {{ b.ends_on | date: 'd MMMM y' }}} }
                 @case ('subscribed') { {{ b.plan_label }}, {{ b.interval === 'yearly' ? 'paid yearly' : 'paid monthly' }} }
-                @case ('read_only') { Read-only — choose a plan to keep editing. Nothing has been deleted. }
+                @case ('read_only') { Read-only: choose a plan to keep editing. Nothing has been deleted. }
               }
             </p>
             @if (b.state === 'trial') {
@@ -51,7 +51,7 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
             }
             @if (waiting()) { <p class="billing__note" role="status">Thank you! We are confirming your payment with Stripe…</p> }
             @if (waitedTooLong()) { <p class="billing__note" role="status">Your payment is still being confirmed (a Direct Debit can take a few days). Please refresh in a minute.</p> }
-            @if (b.past_due) { <p class="billing__alert" role="alert">Payment failed — please update your payment method. Stripe will try again.</p> }
+            @if (b.past_due) { <p class="billing__alert" role="alert">Payment failed. Please update your payment method. Stripe will try again.</p> }
             @if (b.cancelled && b.ends_on) { <p class="billing__note">Cancelled: your plan stays active until {{ b.ends_on | date: 'd MMMM y' }}.</p> }
             @if (b.next_payment && !b.cancelled) { <p class="billing__note">Next payment {{ b.next_payment.date | date: 'd MMMM y' }}.</p> }
 
@@ -154,7 +154,7 @@ const USAGE: readonly { key: keyof PlanLimits; label: string }[] = [
               <mat-list>
                 @for (i of invoices(); track i.id) {
                   <mat-list-item>
-                    <span matListItemTitle>{{ i.date | date: 'd MMM y' }} — {{ money(i.total) }}</span>
+                    <span matListItemTitle>{{ i.date | date: 'd MMM y' }}: {{ money(i.total) }}</span>
                     <button mat-button matListItemMeta type="button" (click)="openInvoice(i)">View</button>
                   </mat-list-item>
                 }

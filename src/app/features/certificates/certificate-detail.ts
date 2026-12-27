@@ -12,7 +12,9 @@ import { CertificatesApi } from '../../core/api/certificates-api';
 import { BrowserNavigation } from '../../core/browser/navigation';
 import { CertificateDetail, bodyName } from '../../core/models/certificates';
 import { errorMessage, isNotFound } from '../../shared/forms/error-message';
-import { expiryNote, fileSize, ukDate } from '../../shared/format/uk-date';
+import { daysUntil, expiryNote, fileSize, ukDate } from '../../shared/format/uk-date';
+import { NextStep } from '../../shared/ui/next-step';
+import { marketLabel } from '../../core/models/markets';
 import { CertificateStatusBadge } from '../../shared/ui/certificate-status-badge';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog';
 import { NameDialog, NameDialogData } from '../../shared/ui/name-dialog';
@@ -27,7 +29,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
 
 @Component({
   selector: 'hs-certificate-detail',
-  imports: [Skeleton, Loader, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatProgressSpinnerModule, CertificateStatusBadge],
+  imports: [Skeleton, Loader, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, MatProgressSpinnerModule, NextStep, CertificateStatusBadge],
   template: `
     <a routerLink="/certificates" class="back">← All certificates</a>
     @let s = state();
@@ -56,7 +58,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           @if (c.type && c.type !== 'halal') {
             <!-- week 8: other certificate types are tracked for expiry only -->
             <p class="notice notice--info" data-test="other-type-note">{{ c.type_label }} certificate: tracked for expiry and reminders. It does not affect the halal status.</p>
-          } @else if (!c.body) { <p class="notice notice--info">Not in our list of bodies — counts as not recognised by any authority.</p> }
+          }
           @switch (c.file.scan) {
             @case ('pending') {
               <div class="notice notice--info scan" role="status" data-test="scan-pending">
@@ -80,7 +82,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
             <button mat-stroked-button type="button" class="btn" (click)="view()" [disabled]="busy()" data-test="view">
               <mat-icon svgIcon="eye" /> View PDF
             </button>
-            <button mat-flat-button type="button" class="btn" (click)="download()" [disabled]="busy() || downloading()" data-test="download">
+            <button [matButton]="waiting(c) ? 'outlined' : 'filled'" type="button" class="btn" (click)="download()" [disabled]="busy() || downloading()" data-test="download">
               @if (downloading()) {
                 <hs-loader class="btn-spinner" [inline]="true" label="Downloading" />
               } @else {
@@ -100,7 +102,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           @if (c.archived_at) {
             <button mat-stroked-button type="button" class="btn" (click)="restore()" [disabled]="busy()" data-test="restore">Restore</button>
           } @else {
-            @if (c.status !== 'approved') { <button mat-stroked-button type="button" class="btn" (click)="approve()" [disabled]="busy()" data-test="approve">Approve</button> }
+            @if (c.status !== 'approved') { <button [matButton]="waiting(c) && !nextStep(c)?.unknown ? 'filled' : 'outlined'" type="button" class="btn" (click)="approve()" [disabled]="busy()" data-test="approve">Approve</button> }
             @if (c.status !== 'rejected') { <button mat-stroked-button type="button" class="btn" (click)="reject()" [disabled]="busy()" data-test="reject">Reject</button> }
             @if (c.body && (!c.type || c.type === 'halal')) {
               <!-- 21 Dec 2026: what if this certifier lost its recognition? Read-only. -->
@@ -112,6 +114,31 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
         </div>
       </header>
 
+      <!-- 27 Dec 2026 (Bilal): what to do now, and in which of my markets this certifier counts. -->
+      @if (nextStep(c); as next) {
+        <hs-next-step [text]="next.text">
+          @for (b of c.archived_at ? [] : (c.body_suggestions ?? []); track b.id) { <button [matButton]="c.body_suggestions?.length === 1 ? 'filled' : 'outlined'" type="button" class="btn use-body" (click)="edit(c, b)" [disabled]="busy()" data-test="use-body">Use {{ b.name }}</button> }
+          @if (next.unknown) { <button mat-stroked-button type="button" class="btn" (click)="edit(c)" [disabled]="busy()" data-test="choose-body">Search the list</button> }
+          @if (next.supplier) { <a mat-stroked-button class="btn" [routerLink]="['/suppliers', c.supplier.id]" data-test="next-supplier">Open {{ c.supplier.name }}</a> }
+        </hs-next-step>
+      }
+      @if (c.markets?.length) {
+        <mat-card appearance="outlined" class="hs-card" data-test="certificate-markets">
+          <mat-card-header><mat-card-title><h2 class="card-title">Accepted in your markets?</h2></mat-card-title></mat-card-header>
+          <mat-card-content>
+            <ul class="markets">
+              @for (m of c.markets; track m.code) {
+                <li class="market" [class.market--no]="!m.accepted" [attr.data-test]="'market-' + m.code">
+                  <mat-icon [svgIcon]="m.accepted ? 'check' : 'close'" aria-hidden="true" />
+                  <span><strong>{{ market(m.code) }}</strong> · {{ m.accepted ? 'Accepted' : 'Not accepted' }}<span class="market__why"> ({{ m.status_label }})</span></span>
+                </li>
+              }
+            </ul>
+            <p class="markets__source">From the current official lists we follow. Always confirm with the authority before shipping.</p>
+          </mat-card-content>
+        </mat-card>
+      }
+
       <mat-card appearance="outlined" class="hs-card">
         <mat-card-content>
           <dl class="facts">
@@ -119,11 +146,11 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
             <dt>Supplier</dt><dd><a [routerLink]="['/suppliers', c.supplier.id]">{{ c.supplier.name }}</a></dd>
             @if (c.certificate_number) { <dt>Certificate number</dt><dd class="mono">{{ c.certificate_number }}</dd> } <!-- no empty row (Bilal, 16 Dec 2026) -->
             @if (c.created_at) { <dt>Added</dt><dd data-test="added">{{ date(c.created_at) }}{{ c.from_upload_link ? ', sent by the supplier' : '' }}</dd> }
-            <dt>Issued</dt><dd>{{ c.issued_on ? date(c.issued_on) : '—' }}</dd>
+            @if (c.issued_on) { <dt>Issued</dt><dd>{{ date(c.issued_on) }}</dd> }
             <dt>Expires</dt>
             <dd>{{ date(c.expires_on) }} @if (expiry(c.expires_on).text; as note) { <span [class]="'note note--' + expiry(c.expires_on).tone">{{ note }}</span> }</dd>
-            <dt>Scope</dt><dd>{{ c.scope ?? '—' }}</dd>
-            <dt>Covers</dt><dd>{{ c.ingredients.length ? ingredientNames(c) : (c.type && c.type !== 'halal' ? 'No ingredients chosen (optional for this type)' : 'Covers no ingredients — edit to choose them') }}</dd>
+            @if (c.scope) { <dt>Scope</dt><dd>{{ c.scope }}</dd> }
+            <dt>Covers</dt><dd>{{ c.ingredients.length ? ingredientNames(c) : (c.type && c.type !== 'halal' ? 'No ingredients chosen (optional for this type)' : 'No ingredients yet: press Edit to choose them') }}</dd>
             <dt>File</dt><dd>{{ c.file.original_name }} · {{ size(c.file.size) }}</dd>
             @if (c.from_upload_link) {
               <dt>Source</dt><dd data-test="from-link">Uploaded by the supplier through an upload link</dd>
@@ -145,11 +172,13 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
     .btn { min-height: var(--touch-target); }
     .card-title { font-size: var(--text-xl); }
-    .facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
+    .facts { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--space-2) var(--space-3); align-items: baseline; margin: 0; }
     .facts dt { color: var(--color-text-muted); font-size: var(--text-sm); }
-    .facts dd { margin: 0 0 var(--space-3); }
-    .facts a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-    @media (min-width: 768px) { .facts { grid-template-columns: 12rem minmax(0, 1fr); } .facts dd { margin: 0; } }
+    .facts dd { margin: 0; overflow-wrap: anywhere; }
+    .facts a { position: relative; }
+    .facts a::after { content: ''; position: absolute; inset-inline: 0; top: 50%; height: var(--touch-target); transform: translateY(-50%); } /* full tap area, no extra space */
+    @media (min-width: 768px) { .facts { grid-template-columns: 10rem minmax(0, 1fr); gap: var(--space-2) var(--space-4); } }
+    @media (min-width: 1200px) { .facts { grid-template-columns: 10rem minmax(0, 1fr) 10rem minmax(0, 1fr); } }
     /* 22 Dec 2026 (Bilal): Expired / Expires soon as a tag: dark text on a light background */
     .note { display: inline-flex; align-items: center; margin-inline-start: var(--space-2); padding: 2px var(--space-2); border: 1px solid; border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: var(--weight-semibold); line-height: 1.4; }
     .note--danger { color: var(--color-danger-fg); background: var(--color-danger-bg); border-color: var(--color-danger-border); }
@@ -157,6 +186,15 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
     .scan { display: grid; gap: var(--space-2); }
     .scan p { margin: 0; }
     .scan__hint { font-size: var(--text-sm); color: var(--color-text-muted); }
+    .markets { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2) var(--space-4); }
+    @media (min-width: 768px) { .markets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1200px) { .markets { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .market { display: flex; align-items: flex-start; gap: var(--space-2); }
+    .market mat-icon { flex: none; color: var(--color-success-fg); }
+    .market--no mat-icon { color: var(--color-danger-fg); }
+    .market__why, .markets__source { color: var(--color-text-muted); }
+    .markets__source { margin: var(--space-3) 0 0; font-size: var(--text-sm); }
+    .btn.use-body { height: auto; padding-block: var(--space-2); white-space: normal; text-align: start; }
     .btn-spinner { display: inline-block; vertical-align: middle; margin-inline-end: var(--space-2); --mat-progress-spinner-active-indicator-color: currentColor; }
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
   `,
@@ -331,11 +369,42 @@ export class CertificateDetailPage implements OnInit {
     }
   }
 
+  protected readonly market = marketLabel;
+
+  protected waiting(c: CertificateDetail): boolean {
+    return c.status === 'pending' && !c.archived_at;
+  }
+
+  protected nextStep(c: CertificateDetail): { text: string; supplier?: boolean; unknown?: boolean } | null {
+    if (c.archived_at) return null;
+    if (c.status === 'rejected') return { text: `Ask ${c.supplier.name} for a new certificate.`, supplier: true };
+    if (!c.body && (!c.type || c.type === 'halal')) {
+      return { unknown: true, text: c.body_suggestions?.length
+        ? `"${c.body_name_other}" is not matched to the official lists yet. Check the name on the PDF. Is it one of these?`
+        : `We did not find "${c.body_name_other}" in the official lists. Check the name on the PDF, then search the list. If it is not there, no market accepts it.` };
+    }
+    if (c.status === 'pending') {
+      return { text: this.fileOpens(c) ? 'Open the PDF and compare it with the details below. Then press Approve, or Reject with a reason.' : 'Wait for the virus check. Then open the PDF, compare the details and approve it.' };
+    }
+    if (daysUntil(c.expires_on) < 0) return { text: `This certificate has expired. Ask ${c.supplier.name} for the new one.`, supplier: true };
+    const refused = c.markets?.filter((m) => !m.accepted) ?? [];
+    return refused.length === 0 ? null
+      : { text: `Not accepted in ${refused.map((m) => marketLabel(m.code)).join(', ')}. Ask ${c.supplier.name} for a certificate from a Halal Certifier accepted there.`, supplier: true };
+  }
+
+  /** For the approve question: where this certifier counts. */
+  private acceptance(): string {
+    const s = this.state();
+    const markets = s.kind === 'ready' ? (s.certificate.markets ?? []) : [];
+    const names = (accepted: boolean): string => markets.filter((m) => m.accepted === accepted).map((m) => marketLabel(m.code)).join(', ');
+    return (names(true) ? ` Accepted in: ${names(true)}.` : '') + (names(false) ? ` Not accepted in: ${names(false)}. These markets stay red.` : '');
+  }
+
   /** 16 Dec 2026 (Bilal): ask first; an approved certificate starts counting for compliance at once. */
   protected async approve(): Promise<void> {
     const data: ConfirmDialogData = {
       title: 'Approve this certificate?',
-      message: 'Check the PDF and the details first. Once approved it counts for compliance in every product that uses these ingredients.',
+      message: `Check the PDF and the details first. Once approved it counts for compliance in every product that uses these ingredients.${this.acceptance()}`,
       confirmLabel: 'Approve certificate',
       tone: 'primary',
     };
@@ -361,8 +430,8 @@ export class CertificateDetailPage implements OnInit {
     }
   }
 
-  protected async edit(certificate: CertificateDetail): Promise<void> {
-    const data: CertificateDialogData = { certificate };
+  protected async edit(certificate: CertificateDetail, body?: NamedRef): Promise<void> {
+    const data: CertificateDialogData = { certificate, body };
     const saved = await firstValueFrom(this.dialog.open<CertificateDialog, CertificateDialogData, CertificateDetail>(CertificateDialog, {
       data, autoFocus: 'first-tabbable', width: '640px', maxWidth: 'calc(100vw - 32px)',
     }).afterClosed());

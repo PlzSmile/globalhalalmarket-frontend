@@ -52,6 +52,37 @@ describe('CertificateDetailPage', () => {
     expect(el.textContent).toContain('Pending review');
   });
 
+  it('shows in which of my markets the certifier counts, before and in the approve question (27 Dec 2026)', async () => {
+    const markets = [{ code: 'JAKIM', authority: 'JAKIM', accepted: true, status_label: 'Recognised' }, { code: 'MOIAT', authority: 'MoIAT', accepted: false, status_label: 'Suspended' }];
+    const { fixture, el, dialog } = setup({ get: vi.fn(() => of({ ...CERT, markets })) }, false);
+    await settle(fixture);
+    expect(el.querySelector('[data-test="market-JAKIM"]')?.textContent).toContain('Accepted');
+    expect(el.querySelector('[data-test="market-MOIAT"]')?.textContent).toContain('Not accepted (Suspended)');
+    expect(el.querySelector('[data-test="next-step"]')?.textContent).toContain('press Approve');
+    (el.querySelector('[data-test="approve"]') as HTMLButtonElement).click();
+    const data = (dialog.open.mock.calls[0] as unknown[])[1] as { data: { message: string } };
+    expect(data.data.message).toMatch(/Accepted in: .*Malaysia.* Not accepted in: .*(UAE|Emirates)/);
+
+    TestBed.resetTestingModule();
+    const approved = setup({ get: vi.fn(() => of({ ...CERT, status: 'approved', expires_on: '2099-01-09', markets })) });
+    await settle(approved.fixture);
+    expect(approved.el.querySelector('[data-test="next-step"]')?.textContent).toContain('Ask Acme Gelatin for a certificate from a Halal Certifier accepted there');
+  });
+
+  it('asks to match a typed certifier name to the official lists (27 Dec 2026)', async () => {
+    const typed = { ...CERT, body: null, body_name_other: 'Halal Food Authority', body_suggestions: [{ id: 40, name: 'Halal Food Authority Ltd. (HFA)' }] };
+    const { fixture, el, dialog } = setup({ get: vi.fn(() => of(typed)) }, undefined);
+    await settle(fixture);
+    expect(el.querySelector('[data-test="next-step"]')?.textContent).toContain('"Halal Food Authority" is not matched to the official lists yet');
+    (el.querySelector('[data-test="use-body"]') as HTMLButtonElement).click();
+    expect((dialog.open.mock.calls[0] as unknown[])[1]).toMatchObject({ data: { certificate: { id: 1 }, body: { id: 40 } } });
+
+    TestBed.resetTestingModule();
+    const none = setup({ get: vi.fn(() => of({ ...typed, body_suggestions: [] })) });
+    await settle(none.fixture);
+    expect(none.el.querySelector('[data-test="next-step"]')?.textContent).toContain('If it is not there, no market accepts it');
+  });
+
   it('opens the what-if for the certifier (21 Dec 2026)', async () => {
     const { fixture, el, dialog } = setup();
     await settle(fixture);

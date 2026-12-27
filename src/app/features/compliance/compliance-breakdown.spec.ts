@@ -16,7 +16,7 @@ const MARKETS: readonly MarketBreakdown[] = [
         scope_check: { result: 'covers', note: 'Page 2', by: 'Ana', at: '2026-09-30T10:00:00+00:00' } },
     ] },
   ] },
-  { market: 'JAKIM', authority: 'JAKIM', status: 'red', next_expiry_on: null, reasons: ['Gelatin — Halal Food Council: not listed by JAKIM'], ingredients: [
+  { market: 'JAKIM', authority: 'JAKIM', status: 'red', next_expiry_on: null, reasons: ['Gelatin · Halal Food Council: not listed by JAKIM'], ingredients: [
     { id: 3, name: 'Gelatin', status: 'red', reasons: ['Halal Food Council: not listed by JAKIM'], certificates: [
       { id: 9, supplier: 'Acme Gelatin', body: 'Halal Food Council', expires_on: '2027-06-01', scope: null, authority_scopes: null, scope_check: null },
     ] },
@@ -43,13 +43,25 @@ describe('ComplianceBreakdown', () => {
   it('lists each market with its reasons and both scope texts', async () => {
     const { fixture, el } = setup(false);
     await settle(fixture);
-    expect(el.textContent).toContain('Gelatin — Halal Food Council: not listed by JAKIM');
+    expect(el.textContent?.split('Halal Food Council: not listed by JAKIM').length, 'said once').toBe(2);
     expect(el.textContent).toContain('Gelatin products');
     expect(el.textContent).toContain('Meat, Gelatin');
     expect(el.textContent).toContain('Not published by the authority');
     expect(el.textContent).toContain('Not given on the certificate');
-    expect(el.textContent).toContain('Scope covers this market — Ana, 30 Sep 2026');
+    expect(el.textContent).toContain('Scope covers this market: Ana, 30 Sep 2026');
     expect(el.textContent).toContain('Valid until 1 Jun 2027');
+  });
+
+  it('puts markets with the same story in one panel, with the next step (27 Dec 2026)', async () => {
+    const { fixture, el } = setup(false);
+    const ingredients = [{ id: 3, name: 'Gelatin', status: 'red' as const, reasons: ['Acme: no approved certificate'], next_step: 'Ask the supplier.', certificates: [] }];
+    const same = { status: 'red' as const, next_expiry_on: null, reasons: ['Gelatin · Acme: no approved certificate'], ingredients };
+    fixture.componentRef.setInput('markets', [{ ...same, market: 'BPJPH', authority: 'BPJPH' }, { ...same, market: 'JAKIM', authority: 'JAKIM' }]);
+    await settle(fixture);
+    expect(el.querySelectorAll('section.market').length).toBe(1);
+    expect(el.querySelector('h3')?.textContent).toMatch(/BPJPH.*JAKIM/);
+    expect(el.textContent?.split('no approved certificate').length).toBe(2);
+    expect(el.querySelector('[data-test="ingredient-next"]')?.textContent).toContain('Ask the supplier.');
   });
 
   it('shows only the chosen market', async () => {

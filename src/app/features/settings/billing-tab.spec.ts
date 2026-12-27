@@ -100,7 +100,7 @@ describe('BillingTab', () => {
 
   it('asks to update the payment method when a payment failed', async () => {
     const { text } = await render({ ...BASE, state: 'subscribed', interval: 'monthly', past_due: true, ends_on: null });
-    expect(text()).toContain('Payment failed — please update your payment method');
+    expect(text()).toContain('Payment failed. Please update your payment method');
   });
 
   it('after the checkout it checks until the subscription arrives', async () => {

@@ -24,10 +24,10 @@ function render(canManage: boolean, steps: readonly OnboardingStep[] = STEPS) {
 describe('OnboardingCard', () => {
   it('shows all five steps and how many are done', () => {
     const { el } = render(true, [{ key: 'markets', status: 'done' }, ...STEPS.slice(1)]);
-    for (const title of ['Choose your export markets', 'Invite your team', 'Add your products', 'Add your suppliers', 'Add certificates']) {
+    for (const title of ['Choose your export markets', 'Invite your team', 'Add your products', 'Add your suppliers', 'Get the halal certificates']) {
       expect(el.textContent).toContain(title);
     }
-    expect(el.textContent).toContain('1 of 5 done');
+    expect(el.textContent).toContain('1 of 4 done');
     expect(el.querySelector('[data-test="step-markets"]')?.textContent).toContain('Done');
   });
 
@@ -70,8 +70,25 @@ describe('OnboardingCard', () => {
       { key: 'products', status: 'done' }, { key: 'suppliers', status: 'done' }, { key: 'certificates', status: 'todo' },
     ];
     const { el } = render(false, steps);
-    expect(el.textContent).toContain('Add certificates');
-    expect(el.querySelector('[data-test="add-certificates"]')?.getAttribute('href')).toContain('/certificates');
+    expect(el.querySelector('[data-test="ask-supplier"]')?.getAttribute('href')).toBe('/suppliers');
+    expect(el.querySelector('[data-test="add-certificates"]')?.getAttribute('href')).toBe('/certificates?add=1');
+  });
+
+  it('says that a certificate waits for a review instead of asking for one more (27 Dec 2026)', () => {
+    const { fixture, el } = render(true, STEPS.map((s) => ({ ...s, status: s.key === 'certificates' ? 'todo' as const : 'done' as const })));
+    fixture.componentRef.setInput('pending', 1);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('1 certificate is waiting for your review');
+    expect(el.querySelector('[data-test="review-certificates"]')?.getAttribute('href')).toBe('/certificates?status=pending');
+    expect(el.querySelector('[data-test="add-certificates"]')).toBeNull();
+  });
+
+  it('marks one next step, keeps the optional team last and does not count it (27 Dec 2026)', () => {
+    const { el } = render(true, STEPS.map((s) => ({ ...s, status: s.key === 'markets' ? 'done' as const : 'todo' as const })));
+    expect(el.querySelectorAll('[data-test="next-tag"]').length).toBe(1);
+    expect(el.querySelector('[data-test="step-products"]')?.textContent).toContain('Next step');
+    expect([...el.querySelectorAll('li')].at(-1)?.textContent).toContain('Invite your team (optional)');
+    expect(el.textContent).toContain('1 of 4 done');
   });
 
   it('offers a CSV import on the products step to owners and admins', () => {

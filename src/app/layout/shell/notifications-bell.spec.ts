@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { NotificationsBell } from './notifications-bell';
@@ -38,7 +38,7 @@ describe('NotificationsBell', () => {
     await settle(fixture);
     expect(bell['page']().data.length).toBe(2);
     expect(bell['summary'](PAGE.data[0])).toEqual(['Acme Gelatin certificate (HFC) expires in 30 days (6 Nov 2026)']);
-    expect(bell['summary'](PAGE.data[1])).toEqual(['Beef sausage — JAKIM']);
+    expect(bell['summary'](PAGE.data[1])).toEqual(['Beef sausage: JAKIM']);
   });
 
   it('marks one or all as read and updates the count', async () => {
@@ -51,6 +51,20 @@ describe('NotificationsBell', () => {
 
     await bell['markAllRead']();
     expect(api.readAll).toHaveBeenCalled();
+  });
+
+  it('opens the page a notification is about and never an outside address (27 Dec 2026)', async () => {
+    const { fixture, api, bell } = setup();
+    await settle(fixture);
+    const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    await bell['visit']({ ...PAGE.data[0], kind: 'supplier_upload', url: '/app/certificates?status=pending' });
+    expect(go).toHaveBeenCalledWith('/certificates?status=pending');
+    expect(api.read).toHaveBeenCalledWith('a1');
+
+    go.mockClear();
+    await bell['visit']({ ...PAGE.data[1], url: 'https://evil.example/app/' });
+    expect(go).not.toHaveBeenCalled();
   });
 
   it('does not mark an already read one again', async () => {

@@ -38,6 +38,13 @@ describe('ProductsList', () => {
     canManage = true;
   });
 
+  it('opens the form at once from the dashboard link, and forgets it afterwards (27 Dec 2026)', async () => {
+    const { fixture, dialog, navigate } = setup(vi.fn(() => of(page([]))), { add: '1' });
+    await settle(fixture);
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { add: null }, replaceUrl: true }));
+  });
+
   it('loads the search and page from the URL and links each product', async () => {
     const list = vi.fn(() => of(page([SAUSAGE])));
     const { fixture, el } = setup(list, { search: 'sau', page: '2' });

@@ -16,7 +16,7 @@
       }
       <hs-markets-menu [markets]="top.data.markets" [canManage]="auth.canManageTeam()" (changed)="marketsSaved()" />
     }
-    <a mat-flat-button routerLink="/products" data-test="header-add-product">
+    <a [matButton]="top.kind === 'ready' && (!allStepsDone() || toReview()) ? 'outlined' : 'filled'" routerLink="/products" [queryParams]="{ add: 1 }" data-test="header-add-product">
       <mat-icon svgIcon="plus" />
       Add product
     </a>
@@ -36,17 +36,15 @@
 } @else {
   @if (!allStepsDone()) {
     <div class="overview">
-      <hs-onboarding-card [steps]="s.data.onboarding.steps" [canManage]="auth.canManageTeam()" (chooseMarkets)="chooseMarkets()" />
+      <hs-onboarding-card [steps]="s.data.onboarding.steps" [canManage]="auth.canManageTeam()" [pending]="s.data.certificates.pending" (chooseMarkets)="chooseMarkets()" />
     </div>
   }
 
-  @if (s.data.product_count === 0) {
-    <hs-empty-state
-      icon="box"
-      heading="Add your first product"
-      text="List the products you export, their ingredients and suppliers. Certificates come next; then this page shows what is safe to ship to each market.">
-      <a mat-flat-button routerLink="/products" class="empty-action">Add product</a>
-    </hs-empty-state>
+  <!-- 27 Dec 2026 (Bilal): what waits for you, before the numbers. The checklist says it itself while it is on that step. -->
+  @if (toReview(); as count) {
+    <hs-next-step [text]="(count === 1 ? '1 certificate is' : count + ' certificates are') + ' waiting for your review. A product stays red until you approve.'">
+      <a mat-flat-button routerLink="/certificates" [queryParams]="{ status: 'pending' }" data-test="review-pending">Review now</a>
+    </hs-next-step>
   }
 
   @if (s.data.markets.length && s.data.product_count > 0) {
@@ -129,7 +127,7 @@
                     <mat-card-title><h2 class="card-title">Certificates</h2></mat-card-title>
                     <mat-card-subtitle>{{ certificateTotal(s.data.certificates) }} in use, by state</mat-card-subtitle>
                   </mat-card-header>
-                  <mat-card-content>
+                  <mat-card-content class="fill">
                     <ul class="bars" data-test="certificate-bars">
                       @for (row of certificateRows(s.data.certificates); track row.key) {
                         <li class="bar" [class]="'bar bar--' + row.tone">
@@ -158,7 +156,7 @@
               @case ('ship') {
                 <mat-card appearance="outlined" class="hs-card">
                   <mat-card-header><mat-card-title><h2 class="card-title">What is safe to ship</h2></mat-card-title></mat-card-header>
-                  <mat-card-content>
+                  <mat-card-content class="fill">
                     <!-- 13 Nov 2026 (Bilal): the totals above count each product once; this table counts it once per market, so
                          the numbers can differ. Plain words, no "worst market". -->
                     <p class="summary__note" data-test="per-market-note">Counted for each market. A product sold to two markets appears in both rows, so these numbers can be different from the totals above.</p>
@@ -220,9 +218,9 @@
                           <li class="expiry">
                             <span class="expiry__date">{{ date(e.date) }} · {{ daysText(e.days_left) }}</span>
                             @if (e.kind === 'certificate') {
-                              <a [routerLink]="['/certificates', e.certificate_id]" class="expiry__link">{{ e.supplier }} — {{ e.body }} certificate</a>
+                              <a [routerLink]="['/certificates', e.certificate_id]" class="expiry__link">{{ e.supplier }}: {{ e.body }} certificate</a>
                             } @else {
-                              <span class="expiry__link">{{ e.body }} — {{ e.authority }} {{ e.authority === 'GAC' ? 'accreditation' : 'recognition' }}</span>
+                              <span class="expiry__link">{{ e.body }}: {{ e.authority }} {{ e.authority === 'GAC' ? 'accreditation' : 'recognition' }}</span>
                             }
                             <span class="subtle">{{ e.products }} {{ e.products === 1 ? 'product' : 'products' }}</span>
                           </li>

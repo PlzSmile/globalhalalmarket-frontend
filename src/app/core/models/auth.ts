@@ -88,7 +88,7 @@ export type LoginCodeMethod = 'app' | 'email' | 'recovery';
 export interface LoginChallenge { readonly two_factor: true; readonly method: 'app' | 'email'; readonly email_hint: string; readonly resend_after: number; }
 export interface EmailCodeSent { readonly email_hint: string; readonly resend_after: number; }
 export interface TwoFactorStatus { readonly app: boolean; readonly recovery_codes_left: number; }
-export interface TwoFactorSetup { readonly qr: string; readonly secret: string; }
+export interface TwoFactorSetup { readonly qr: string; /** otpauth:// link, opens the app on a phone */ readonly uri?: string; readonly secret: string; }
 export interface RegisterRequest { name: string; email: string; password: string; password_confirmation: string; company_name: string; offer_code?: string; }
 export interface ResetPasswordRequest { token: string; email: string; password: string; password_confirmation: string; }
 export interface AcceptInvitationRequest { name: string; password: string; password_confirmation: string; }

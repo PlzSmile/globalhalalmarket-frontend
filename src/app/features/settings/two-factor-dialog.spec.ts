@@ -7,6 +7,29 @@ import { MeApi } from '../../core/api/me-api';
 import { settle } from '../../../testing/settle';
 
 describe('TwoFactorDialog', () => {
+  it.each([[true], [false]])('sets up on the same phone or with the QR code, and always offers the key (phone: %s)', async (phone) => {
+    const real = globalThis.matchMedia;
+    vi.stubGlobal('matchMedia', (q: string) => ({ ...(real ? real.call(globalThis, q) : {}), matches: phone, addListener: () => undefined, removeListener: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    TestBed.configureTestingModule({
+      imports: [TwoFactorDialog],
+      providers: [
+        { provide: MeApi, useValue: { startTwoFactor: () => of({ qr: 'data:image/svg+xml;base64,AA==', uri: 'otpauth://totp/x?secret=ABC', secret: 'ABC' }) } },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+        { provide: MAT_DIALOG_DATA, useValue: 'setup' },
+      ],
+    });
+    const fixture = TestBed.createComponent(TwoFactorDialog);
+    fixture.componentInstance['password'].setValue('a-long-password');
+    await fixture.componentInstance.next();
+    await settle(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    vi.unstubAllGlobals();
+
+    expect(el.querySelector('[data-test="tf-open-app"]')?.getAttribute('href') ?? null).toBe(phone ? 'otpauth://totp/x?secret=ABC' : null);
+    expect(el.querySelector('.qr') === null).toBe(phone);
+    expect(el.querySelector('[data-test="tf-copy-key"]')).not.toBeNull();
+  });
+
   it('the password step submits through the real form event (no page reload)', async () => {
     const disableTwoFactor = vi.fn(() => of(undefined));
     const close = vi.fn();

@@ -57,6 +57,8 @@ export interface BreakdownIngredient {
   readonly name: string;
   readonly status: ComplianceStatus | null;
   readonly reasons: readonly string[];
+  /** 27 Dec 2026: what to do about it, in one sentence. */
+  readonly next_step?: string | null;
   readonly certificates: readonly BreakdownCertificate[];
 }
 

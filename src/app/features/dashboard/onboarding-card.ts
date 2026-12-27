@@ -7,11 +7,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { OnboardingStep, OnboardingStepKey, StepStatus } from '../../core/models/dashboard';
 
 const STEP_TEXT: Record<OnboardingStepKey, { readonly title: string; readonly text: string }> = {
-  markets: { title: 'Choose your export markets', text: 'Pick where you ship: Indonesia, Malaysia and/or the UAE.' },
-  team: { title: 'Invite your team', text: 'Add colleagues who look after suppliers and certificates.' },
-  products: { title: 'Add your products', text: 'List the products you export.' },
+  markets: { title: 'Choose your export markets', text: 'Pick every country you export to. Each one has its own official list.' },
+  team: { title: 'Invite your team (optional)', text: 'Add colleagues who look after suppliers and certificates.' },
+  products: { title: 'Add your products', text: 'List the products you export, then their ingredients.' },
   suppliers: { title: 'Add your suppliers', text: 'Record who supplies each ingredient.' },
-  certificates: { title: 'Add certificates', text: "Upload your suppliers' halal certificates (PDF)." },
+  certificates: { title: 'Get the halal certificates', text: 'Ask a supplier by email, or upload the PDF yourself. Then approve it.' },
 };
 
 const STATUS_LABEL: Record<StepStatus, string> = { done: 'done', todo: 'to do', coming_soon: 'coming soon' };
@@ -23,16 +23,16 @@ const STATUS_LABEL: Record<StepStatus, string> = { done: 'done', todo: 'to do', 
     <mat-card appearance="outlined" class="hs-card">
       <mat-card-header>
         <mat-card-title><h2 class="card-title">Getting started</h2></mat-card-title>
-        <mat-card-subtitle>{{ doneCount() }} of {{ steps().length }} done</mat-card-subtitle>
+        <mat-card-subtitle>{{ doneCount() }} of {{ required().length }} done</mat-card-subtitle>
       </mat-card-header>
       <mat-card-content>
         <ol class="steps">
-          @for (step of steps(); track step.key) {
-            <li class="step" [class.step--done]="step.status === 'done'" [class.step--soon]="step.status === 'coming_soon'" [attr.data-test]="'step-' + step.key">
+          @for (step of ordered(); track step.key) {
+            <li class="step" [class.step--done]="step.status === 'done'" [class.step--next]="step.key === nextKey()" [class.step--soon]="step.status === 'coming_soon'" [attr.data-test]="'step-' + step.key">
               <mat-icon class="step__icon" [svgIcon]="step.status === 'done' ? 'check' : 'circle'" aria-hidden="true" />
               <div class="step__body">
-                <p class="step__title">{{ text[step.key].title }} <span class="visually-hidden">({{ statusLabel[step.status] }})</span></p>
-                <p class="step__text">{{ text[step.key].text }}</p>
+                <p class="step__title">{{ text[step.key].title }} @if (step.key === nextKey()) { <span class="step__tag" data-test="next-tag">Next step</span> }<span class="visually-hidden">({{ statusLabel[step.status] }})</span></p>
+                <p class="step__text">{{ step.key === 'certificates' && step.status === 'todo' && pending() > 0 ? pendingText() : text[step.key].text }}</p>
               </div>
               <div class="step__action">
                 @switch (step.status) {
@@ -46,12 +46,17 @@ const STATUS_LABEL: Record<StepStatus, string> = { done: 'done', todo: 'to do', 
                       @if (canManage()) { <a mat-stroked-button routerLink="/settings" [queryParams]="{ tab: 'team' }" data-test="invite-team">Invite</a> }
                       @else { <span class="step__hint">Ask an owner or admin to invite colleagues</span> }
                     } @else if (step.key === 'products') {
-                      <a mat-stroked-button routerLink="/products" data-test="add-products">Add product</a>
+                      <a [matButton]="look(step.key)" routerLink="/products" [queryParams]="{ add: 1 }" data-test="add-products">Add product</a>
                       @if (canManage()) { <a mat-button routerLink="/import" data-test="import-products">or import a CSV</a> }
                     } @else if (step.key === 'suppliers') {
-                      <a mat-stroked-button routerLink="/suppliers" data-test="add-suppliers">Add supplier</a>
+                      <a [matButton]="look(step.key)" routerLink="/suppliers" [queryParams]="{ add: 1 }" data-test="add-suppliers">Add supplier</a>
                     } @else if (step.key === 'certificates') {
-                      <a mat-stroked-button routerLink="/certificates" data-test="add-certificates">Add certificate</a>
+                      @if (pending() > 0) {
+                        <a [matButton]="look(step.key)" routerLink="/certificates" [queryParams]="{ status: 'pending' }" data-test="review-certificates">Review now</a>
+                      } @else {
+                        <a [matButton]="look(step.key)" routerLink="/suppliers" data-test="ask-supplier">Ask a supplier</a>
+                        <a mat-button routerLink="/certificates" [queryParams]="{ add: 1 }" data-test="add-certificates">Upload a PDF</a>
+                      }
                     }
                   }
                 }
@@ -72,6 +77,8 @@ const STATUS_LABEL: Record<StepStatus, string> = { done: 'done', todo: 'to do', 
     .step--done .step__icon { color: var(--color-success-fg); }
     .step__title { font-weight: var(--weight-semibold); }
     .step--done .step__title { color: var(--color-text-muted); }
+    .step__tag { display: inline-block; margin-inline-start: var(--space-1); padding: var(--space-half) var(--space-2); border-radius: var(--radius-pill); background: var(--color-primary-soft); color: var(--color-primary); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+    .step--next .step__icon { color: var(--color-primary); }
     .step--soon .step__title, .step--soon .step__text { color: var(--color-text-subtle); }
     .step__text, .step__hint { color: var(--color-text-muted); font-size: var(--text-sm); }
     .step__done { color: var(--color-success-fg); font-weight: var(--weight-semibold); font-size: var(--text-sm); }
@@ -88,9 +95,17 @@ const STATUS_LABEL: Record<StepStatus, string> = { done: 'done', todo: 'to do', 
 export class OnboardingCard {
   readonly steps = input.required<readonly OnboardingStep[]>();
   readonly canManage = input(false);
+  /** Certificates waiting for a review: then reviewing is the step, not adding one more. */
+  readonly pending = input(0);
   readonly chooseMarkets = output<void>();
 
   protected readonly text = STEP_TEXT;
   protected readonly statusLabel = STATUS_LABEL;
-  protected readonly doneCount = computed(() => this.steps().filter((s) => s.status === 'done').length);
+  /** 27 Dec 2026: the team is optional: last in the list, and the checklist finishes without it. */
+  protected readonly required = computed(() => this.steps().filter((s) => s.key !== 'team'));
+  protected readonly ordered = computed(() => [...this.required(), ...this.steps().filter((s) => s.key === 'team')]);
+  protected readonly nextKey = computed(() => this.required().find((s) => s.status === 'todo')?.key ?? null);
+  protected readonly pendingText = computed(() => `${this.pending() === 1 ? '1 certificate is' : `${this.pending()} certificates are`} waiting for your review. Check and approve.`);
+  protected look(key: OnboardingStepKey): 'filled' | 'outlined' { return key === this.nextKey() ? 'filled' : 'outlined'; }
+  protected readonly doneCount = computed(() => this.required().filter((s) => s.status === 'done').length);
 }

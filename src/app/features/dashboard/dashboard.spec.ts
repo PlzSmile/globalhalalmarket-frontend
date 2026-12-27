@@ -195,7 +195,7 @@ describe('Dashboard', () => {
     await settle(fixture);
     expect(el.textContent).not.toContain('Chicken sausage');
     expect(el.querySelector('[data-test="markets-menu"]')?.textContent).toContain('Malaysia');
-    expect(el.textContent).toContain('Add your first product');
+    expect(el.querySelector('hs-onboarding-card')?.textContent).toContain('Add your products');
   });
 
   it('says so when no markets are chosen yet', async () => {
@@ -245,8 +245,8 @@ describe('Dashboard', () => {
     expect(el.querySelector('[data-test="count-all-red"]')?.textContent).not.toContain('worst market');
     expect(el.querySelector('[data-test="per-market-note"]')?.textContent).toContain('Counted for each market');
     expect(el.textContent).toContain('13 Oct 2026 · 13 days');
-    expect(el.textContent).toContain('Acme Gelatin — Halal Food Council certificate');
-    expect(el.textContent).toContain('Halal Food Council — MoIAT recognition');
+    expect(el.textContent).toContain('Acme Gelatin: Halal Food Council certificate');
+    expect(el.textContent).toContain('Halal Food Council: MoIAT recognition');
     expect(el.querySelector('hs-compliance-matrix')).not.toBeNull();
   });
 

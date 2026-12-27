@@ -1,4 +1,5 @@
 import { Country, NamedRef } from './catalogue';
+import { AuthorityCode } from './markets';
 
 /** Mirrors the certificates API (App\Http\Resources\Certificate*). */
 export type CertificateStatus = 'approved' | 'pending' | 'rejected';
@@ -45,6 +46,8 @@ export interface CertificateListItem {
 /** pending: AWS is still checking the file (usually under a minute); infected: deleted; failed: no result, blocked. */
 export type FileScan = 'clean' | 'pending' | 'infected' | 'failed';
 
+export interface CertifierMarket { readonly code: AuthorityCode; readonly authority: string; readonly accepted: boolean; readonly status_label: string; }
+
 export interface CertificateDetail extends CertificateListItem {
   /** check_url: the certifier's own page for checking a certificate; null when it has none (23 Dec 2026). */
   readonly body: (NamedRef & { readonly check_url?: string | null }) | null;
@@ -52,6 +55,10 @@ export interface CertificateDetail extends CertificateListItem {
   readonly ingredients: readonly NamedRef[];
   /** scan: the file's virus check (30 Oct 2026); only a clean file can be downloaded. */
   readonly file: { readonly original_name: string; readonly size: number; readonly scan?: FileScan };
+  /** 27 Dec 2026: is its certifier accepted in the company's own markets? null for other types. */
+  readonly markets?: readonly CertifierMarket[] | null;
+  /** Halal Certifiers the typed name may mean; a person chooses. */
+  readonly body_suggestions?: readonly NamedRef[];
   readonly reviewed_by: NamedRef | null;
   readonly reviewed_at: string | null;
   readonly rejection_reason: string | null;
@@ -99,6 +106,7 @@ export interface CertificateReading {
   readonly certificate_number: string | null;
   readonly issued_on: string | null;
   readonly expires_on: string | null;
+  readonly scope?: string | null;
 }
 
 /** GET /api/v1/certificates/summary: waiting for review, expiring within 60 days, archived. */

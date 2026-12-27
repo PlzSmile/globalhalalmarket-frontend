@@ -31,8 +31,8 @@ export function trialDaysLeft(endsOn: string, now: Date): number {
               @else if (n.daysLeft === 1) { Your free trial ends <strong>tomorrow</strong>. Choose a plan to keep editing. }
               @else { Your free trial ends <strong>today</strong>. Choose a plan to keep editing. }
             }
-            @case ('past_due') { Payment failed — please update your card. }
-            @case ('read_only') { Your access has ended — choose a plan to keep editing. Nothing has been deleted. }
+            @case ('past_due') { Payment failed. Please update your card. }
+            @case ('read_only') { Your access has ended: you can look, but not edit, until the company has a plan. Nothing has been deleted. }
           }
         </p>
         @if (isOwner()) {

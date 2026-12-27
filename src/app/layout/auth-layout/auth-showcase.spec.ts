@@ -29,7 +29,7 @@ describe('AuthShowcase', () => {
     expect(el.querySelector('.markets')?.textContent).toContain('Türkiye');
     expect(el.querySelector('.market')?.textContent?.trim()).toBe('Indonesia BPJPH 12');
     expect(el.textContent).not.toContain('Latest from the official lists');
-    expect(el.querySelector('.markets')?.getAttribute('aria-label')).toBe('Recognised certification bodies per official list');
+    expect(el.querySelector('.markets')?.getAttribute('aria-label')).toBe('Recognised Halal Certifiers per official list');
     expect(el.querySelectorAll('.card').length).toBe(0); // the three fixed market cards are gone
   });
 
@@ -37,6 +37,6 @@ describe('AuthShowcase', () => {
     const el = setup(true);
     expect(el.querySelectorAll('.strip li').length).toBe(2);
     expect([...el.querySelectorAll('.strip li')].map((li) => [...li.children].map((c) => c.textContent?.trim()).join(' ')))
-      .toEqual(['5 official lists', '3 certification bodies']);
+      .toEqual(['5 official lists', '3 Halal Certifiers']);
   });
 });

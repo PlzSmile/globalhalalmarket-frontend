@@ -28,7 +28,7 @@ import { EmptyState } from '../../shared/ui/empty-state';
                 @if (entry.changes.length) {
                   <ul class="activity__changes">
                     @for (change of entry.changes; track change.field) {
-                      <li><span class="activity__field">{{ change.field }}:</span> {{ change.from ?? '—' }} → {{ change.to ?? '—' }}</li>
+                      <li><span class="activity__field">{{ change.field }}:</span> {{ change.from ?? 'empty' }} → {{ change.to ?? 'empty' }}</li>
                     }
                   </ul>
                 }

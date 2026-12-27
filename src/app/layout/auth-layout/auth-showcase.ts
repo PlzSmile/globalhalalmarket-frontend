@@ -81,7 +81,7 @@ const LINKS: readonly string[] = CLUSTERS.map((m, i) => curve(m.hub, CENTER, i =
 
       @if (data?.markets?.length) {
         <!-- 16 Dec 2026 (Bilal): every official list we follow, not only the first three. -->
-        <ul class="markets" aria-label="Recognised certification bodies per official list">
+        <ul class="markets" aria-label="Recognised Halal Certifiers per official list">
           @for (m of data!.markets; track m.name) {
             <li class="market">
               <strong>{{ m.country }}</strong>&ngsp;<span class="market__meta">{{ m.name }}</span>&ngsp;<span class="market__num">{{ m.recognised }}</span>
@@ -93,7 +93,7 @@ const LINKS: readonly string[] = CLUSTERS.map((m, i) => curve(m.hub, CENTER, i =
       @if (data) {
         <ul class="strip" aria-label="What we check every day">
           <li><strong>{{ data.markets.length }}</strong><span>official lists</span></li>
-          <li><strong>{{ data.bodies }}</strong><span>certification bodies</span></li>
+          <li><strong>{{ data.bodies }}</strong><span>Halal Certifiers</span></li>
         </ul>
       }
     }
