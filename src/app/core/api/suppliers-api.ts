@@ -2,15 +2,25 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { ApiItem } from '../models/auth';
-import { LinkTarget, NamedRef, Paginated, SupplierDetail, SupplierInput, SupplierListItem, SupplierOption } from '../models/catalogue';
+import { LinkTarget, NamedRef, SupplierDetail, SupplierInput, SupplierOption, SupplierPage } from '../models/catalogue';
+import { SupplierScorecard, SupplierStanding } from '../models/scorecard';
 import { linkBody, listParams } from './products-api';
 
 @Injectable({ providedIn: 'root' })
 export class SuppliersApi {
   private readonly http = inject(HttpClient);
 
-  list(search: string, page: number): Observable<Paginated<SupplierListItem>> {
-    return this.http.get<Paginated<SupplierListItem>>('/api/v1/suppliers', { params: listParams(search, page) });
+  list(search: string, page: number, standing: SupplierStanding | null = null): Observable<SupplierPage> {
+    return this.http.get<SupplierPage>('/api/v1/suppliers', { params: standing ? listParams(search, page).set('standing', standing) : listParams(search, page) });
+  }
+
+  scorecard(id: number): Observable<SupplierScorecard> {
+    return this.http.get<ApiItem<SupplierScorecard>>(`/api/v1/suppliers/${id}/scorecard`).pipe(map((r) => r.data));
+  }
+
+  /** What was on screen, so answers that arrive or change meanwhile are not marked unseen. */
+  followUp(id: number, requestIds: readonly number[], answeredUntil: string): Observable<SupplierScorecard> {
+    return this.http.post<ApiItem<SupplierScorecard>>(`/api/v1/suppliers/${id}/followed-up`, { request_ids: requestIds, answered_until: answeredUntil }).pipe(map((r) => r.data));
   }
 
   /** For the LinkPicker: first page of matches as id/name pairs. */

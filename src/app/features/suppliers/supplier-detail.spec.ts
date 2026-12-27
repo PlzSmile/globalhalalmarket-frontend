@@ -13,6 +13,7 @@ import { SupplierDetail } from '../../core/models/catalogue';
 import { UploadRequestsApi } from '../../core/api/upload-requests-api';
 import { UploadRequestItem } from '../../core/models/upload-requests';
 import { LiveChanges } from '../../core/live/live-changes';
+import { SCORECARD } from '../../../testing/scorecard';
 import { settle } from '../../../testing/settle';
 
 const ACME: SupplierDetail = { id: 5, name: 'Acme Gelatin', contact_email: 'q@acme.test', country: { code: 'GB', name: 'United Kingdom' }, ingredients: [{ id: 3, name: 'Gelatin' }],
@@ -26,7 +27,7 @@ const REQUESTS: UploadRequestItem[] = [
 function setup(api: Record<string, unknown> = {}, uploadsOverrides: Record<string, unknown> = {}) {
   const uploads = { list: vi.fn(() => of(REQUESTS)), questionnaires: vi.fn(() => of([])), cancel: vi.fn(() => of(undefined)), link: vi.fn(() => of('https://globalhalalmarket.test/upload/abc')), ...uploadsOverrides };
   const clipboard = { copy: vi.fn(() => true) };
-  const suppliers = { get: vi.fn(() => of(ACME)), linkIngredient: vi.fn(() => of(ACME)), unlinkIngredient: vi.fn(() => of(undefined)), remove: vi.fn(() => of(undefined)), ...api };
+  const suppliers = { get: vi.fn(() => of(ACME)), scorecard: vi.fn(() => of(SCORECARD)), followUp: vi.fn(() => of({ ...SCORECARD, standing: 'good', reasons: [], answers_to_check: 0, check_request_ids: [] })), linkIngredient: vi.fn(() => of(ACME)), unlinkIngredient: vi.fn(() => of(undefined)), remove: vi.fn(() => of(undefined)), ...api };
   const snackBar = { open: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
@@ -65,6 +66,24 @@ describe('SupplierDetailPage', () => {
     const some = setup({}, { questionnaires: vi.fn(() => of([{ id: 1, status: 'waiting', asked_at: '2027-01-01T10:00:00Z', answered_at: null, questions: [], requested_by: null, ingredients: [], certificates: [] }])) });
     await settle(some.fixture);
     expect(some.el.querySelector('[data-test="supplier-questions"]')?.textContent).toContain('Waiting for the supplier');
+  });
+
+  it('shows the scorecard and marks only the answers on screen as followed up (26 Dec 2026)', async () => {
+    const { fixture, el, suppliers, snackBar } = setup();
+    await settle(fixture);
+    expect(el.querySelector('[data-test="supplier-scorecard"]')?.textContent).toContain('Needs attention');
+    (el.querySelector('[data-test="follow-up"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(suppliers.followUp).toHaveBeenCalledWith(5, [21], '2026-12-20T10:00:00+00:00');
+    expect(el.querySelector('[data-test="supplier-scorecard"]')?.textContent).toContain('Good');
+    expect(snackBar.open).toHaveBeenCalled();
+  });
+
+  it('works without the scorecard when it cannot be loaded', async () => {
+    const { fixture, el } = setup({ scorecard: vi.fn(() => throwError(() => new Error('down'))) });
+    await settle(fixture);
+    expect(el.querySelector('h1')?.textContent).toContain('Acme');
+    expect(el.querySelector('[data-test="supplier-scorecard"]')).toBeNull();
   });
 
   it('links and unlinks ingredients', async () => {

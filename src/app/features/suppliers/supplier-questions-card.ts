@@ -44,6 +44,7 @@ import { RequestIngredients } from './request-ingredients';
                 } @empty { None with this link yet }
               </dd>
             </dl>
+            @if (set.followed_up; as done) { <p class="notice" data-test="followed-up">Followed up {{ date(done.at) }}{{ done.by ? ' by ' + done.by : '' }}</p> }
             <ul class="answers">
               @for (q of set.questions; track q.key) {
                 <li>

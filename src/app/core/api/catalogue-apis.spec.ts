@@ -50,6 +50,14 @@ describe('catalogue APIs', () => {
     expect(result).toEqual([{ id: 5, name: 'Acme' }]);
   });
 
+  it('filters suppliers by their label and keeps the search and the page', () => {
+    const api = TestBed.inject(SuppliersApi);
+    api.list('ac', 2, 'at_risk').subscribe();
+    backend.expectOne('/api/v1/suppliers?page=2&search=ac&standing=at_risk').flush({ data: [], meta: {} });
+    api.followUp(5, [21], '2026-12-20T10:00:00+00:00').subscribe();
+    expect(backend.expectOne({ method: 'POST', url: '/api/v1/suppliers/5/followed-up' }).request.body).toEqual({ request_ids: [21], answered_until: '2026-12-20T10:00:00+00:00' });
+  });
+
   it('loads countries once', () => {
     const api = TestBed.inject(CountriesApi);
     api.list().subscribe();

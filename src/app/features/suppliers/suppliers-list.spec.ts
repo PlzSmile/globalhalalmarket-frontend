@@ -41,11 +41,33 @@ describe('SuppliersList', () => {
     const list = vi.fn(() => of(page([ACME])));
     const { fixture, el } = setup(list, { search: 'acm' });
     await settle(fixture);
-    expect(list).toHaveBeenCalledWith('acm', 1);
+    expect(list).toHaveBeenCalledWith('acm', 1, null);
     expect((el.querySelector('[data-test="supplier-link"]') as HTMLAnchorElement).getAttribute('href')).toContain('/suppliers/5');
     expect(el.textContent).toContain('United Kingdom');
     expect(el.textContent).not.toContain('@');
     expect(el.querySelector('tbody td')?.textContent).toBe('22 Dec 2026'); // the date comes first
+  });
+
+  it('shows the scorecard label and filters by it (26 Dec 2026)', async () => {
+    const rows = { ...page([{ ...ACME, standing: { status: 'at_risk', reason: 'Certificate expired on 1 Dec 2026' } }]), standings: { at_risk: 1, attention: 2 } };
+    const list = vi.fn(() => of(rows));
+    const { fixture, el, navigate } = setup(list, { search: 'acm', page: '2' });
+    await settle(fixture);
+    expect(el.querySelector('[data-test="standing-5"]')?.textContent).toContain('At risk');
+    expect(el.querySelector('[data-test="standing-5"]')?.textContent).toContain('Certificate expired on 1 Dec 2026');
+    const chips = [...el.querySelectorAll<HTMLElement>('mat-chip-option')];
+    expect(chips.map((c) => c.textContent?.trim())).toEqual(['All', 'At risk (1)', 'Needs attention (2)']);
+    chips[2].querySelector('button')!.click();
+    await settle(fixture);
+    expect(list).toHaveBeenLastCalledWith('acm', 1, 'attention');
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { search: 'acm', page: null, standing: 'attention' } }));
+  });
+
+  it('says so when no supplier has the chosen label', async () => {
+    const { fixture, el } = setup(vi.fn(() => of({ ...page([]), standings: { at_risk: 0, attention: 0 } })), { standing: 'at_risk' });
+    await settle(fixture);
+    expect(el.textContent).toContain('No suppliers with this label now.');
+    expect(el.textContent).not.toContain('Add your first supplier');
   });
 
   it('shows the empty state and the error state', async () => {

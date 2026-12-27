@@ -9,6 +9,7 @@ const ANSWERED: SupplierQuestionnaire = { id: 1, status: 'answered', asked_at: '
   { key: 'cleaned_between', text: 'If the line is shared, is it fully cleaned before each halal run?', answer: 'na', answer_label: 'Does not apply', check: false, comment: null },
 ], requested_by: 'Aisha', ingredients: [{ id: 3, name: 'Chicken stock', received: true }, { id: 4, name: 'Chilli powder', received: false }],
   type: 'halal', other_types: [], certificates: [{ id: 50, name: 'Midlands Halal Board', type_label: 'Halal', status: 'pending', expires_on: '2027-03-12', created_at: '2027-01-04T10:00:00Z' }] };
+const FOLLOWED: SupplierQuestionnaire = { ...ANSWERED, followed_up: { at: '2027-01-06T10:00:00Z', by: 'Amina Khan' } };
 const open = (status: 'waiting' | 'not_answered'): SupplierQuestionnaire => ({ id: 2, status, asked_at: '2027-02-01T10:00:00Z', answered_at: null, questions: [], requested_by: null, ingredients: [], type: 'halal', other_types: [], certificates: [] });
 
 function render(questionnaires: readonly SupplierQuestionnaire[]): HTMLElement {
@@ -74,5 +75,10 @@ describe('SupplierQuestionsCard', () => {
     expect(el.querySelectorAll('details')).toHaveLength(1);
     expect(render([open('not_answered')]).textContent).toContain('The link closed without a reply.');
     expect(render([ANSWERED, open('not_answered')]).querySelector('[data-test="questions-state"]')).toBeNull();
+  });
+
+  it('says who followed up the answers', () => {
+    expect(render([FOLLOWED]).querySelector('[data-test="followed-up"]')?.textContent).toContain('Followed up 6 Jan 2027 by Amina Khan');
+    expect(render([ANSWERED]).querySelector('[data-test="followed-up"]')).toBeNull();
   });
 });

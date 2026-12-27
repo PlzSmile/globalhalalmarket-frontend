@@ -31,6 +31,8 @@ export interface SupplierQuestionnaire {
   readonly status: QuestionnaireStatus;
   readonly asked_at: string | null;
   readonly answered_at: string | null;
+  /** 26 Dec 2026: who followed up the answers with a Check tag. */
+  readonly followed_up?: { readonly at: string; readonly by: string | null } | null;
   readonly questions: readonly QuestionnaireItem[];
   readonly requested_by: string | null;
   readonly ingredients: readonly RequestedIngredient[];

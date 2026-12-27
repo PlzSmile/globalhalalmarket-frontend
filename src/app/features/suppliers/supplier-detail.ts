@@ -24,6 +24,8 @@ import { SupplierQuestionnaire } from '../../core/models/questionnaires';
 import { SupplierQuestionsCard } from './supplier-questions-card';
 import { RequestIngredients } from './request-ingredients';
 import { UPLOAD_REQUEST_DIALOG_SIZE, UploadRequestDialog, UploadRequestDialogData } from './upload-request-dialog';
+import { SupplierScorecard } from '../../core/models/scorecard';
+import { SupplierScorecardCard } from './supplier-scorecard-card';
 import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from './supplier-dialog';
 
 import { Skeleton } from '../../shared/ui/skeleton';
@@ -32,7 +34,7 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
 
 @Component({
   selector: 'hs-supplier-detail',
-  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, CertificateStatusBadge, RequestIngredients, SupplierQuestionsCard],
+  imports: [Skeleton, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatMenuModule, LinkPicker, CertificateStatusBadge, RequestIngredients, SupplierQuestionsCard, SupplierScorecardCard],
   template: `
     <a routerLink="/suppliers" class="back">← All suppliers</a>
     @let s = state();
@@ -68,6 +70,8 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
           <button mat-stroked-button type="button" class="btn" (click)="deleteSupplier()" [disabled]="busy()">Delete</button>
         </div>
       </header>
+
+      @if (scorecard(); as card) { <hs-supplier-scorecard-card [scorecard]="card" [busy]="busy()" (followedUp)="followUp(card)" /> }
 
       @let facts = details(supplier);
       @if (facts.length) {
@@ -246,6 +250,7 @@ export class SupplierDetailPage implements OnInit {
   protected readonly requests = signal<readonly UploadRequestItem[]>([]);
   /** 25 Dec 2026: halal questions sent with upload links, newest first. */
   protected readonly questionnaires = signal<readonly SupplierQuestionnaire[]>([]);
+  protected readonly scorecard = signal<SupplierScorecard | null>(null);
   protected readonly reasonText = CLOSED_REASON_TEXT;
   protected readonly searchIngredients = (text: string): Observable<readonly NamedRef[]> => this.ingredients.search(text);
 
@@ -265,6 +270,7 @@ export class SupplierDetailPage implements OnInit {
     }
     try {
       this.state.set({ kind: 'ready', supplier: await firstValueFrom(this.suppliers.get(this.supplierId)) });
+      void this.loadScorecard();
     } catch (error) {
       if (!silent || isNotFound(error)) {
         this.state.set({ kind: isNotFound(error) ? 'notFound' : 'error' });
@@ -304,6 +310,7 @@ export class SupplierDetailPage implements OnInit {
     await this.run(async () => {
       const supplier = await firstValueFrom(this.suppliers.linkIngredient(this.supplierId, target));
       this.state.set({ kind: 'ready', supplier });
+      void this.loadScorecard();
       const name = 'name' in target ? target.name : supplier.ingredients.find((i) => i.id === target.id)?.name;
       this.notify(`${name ?? 'Ingredient'} added.`);
     }, 'The ingredient could not be added. Please try again.');
@@ -332,6 +339,27 @@ export class SupplierDetailPage implements OnInit {
     }
   }
 
+  /** 26 Dec 2026: after the page itself, so a slow scorecard never holds it back. */
+  private async loadScorecard(): Promise<void> {
+    try {
+      this.scorecard.set(await firstValueFrom(this.suppliers.scorecard(this.supplierId)));
+    } catch {
+      // Keep what is on screen; the rest of the page works without it.
+    }
+  }
+
+  protected async followUp(card: SupplierScorecard): Promise<void> {
+    const until = card.checks_until;
+    if (until === null) {
+      return;
+    }
+    await this.run(async () => {
+      this.scorecard.set(await firstValueFrom(this.suppliers.followUp(this.supplierId, card.check_request_ids, until)));
+      this.notify('Marked as followed up.');
+      await this.loadRequests();
+    }, 'It could not be saved. Please try again.');
+  }
+
   private async loadRequests(): Promise<void> {
     try {
       this.requests.set(await firstValueFrom(this.uploads.list(this.supplierId)));
@@ -357,6 +385,7 @@ export class SupplierDetailPage implements OnInit {
     }
     const data: UploadRequestDialogData = { supplier: s.supplier, hasOpenLink: this.requests().some((r) => r.status === 'open'), ingredientIds };
     await firstValueFrom(this.dialog.open(UploadRequestDialog, { data, ...UPLOAD_REQUEST_DIALOG_SIZE }).afterClosed());
+    void this.loadScorecard();
     await this.loadRequests();
   }
 
@@ -368,6 +397,7 @@ export class SupplierDetailPage implements OnInit {
     }
     await this.run(async () => {
       await firstValueFrom(this.uploads.cancel(item.id));
+      void this.loadScorecard();
       await this.loadRequests();
       this.notify('Upload link cancelled.');
     }, 'The link could not be cancelled. Please try again.');

@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, firstValueFrom, map } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,23 +15,29 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { SuppliersApi } from '../../core/api/suppliers-api';
-import { Paginated, SupplierDetail, SupplierListItem } from '../../core/models/catalogue';
+import { SupplierDetail, SupplierListItem, SupplierPage } from '../../core/models/catalogue';
+import { STANDINGS, SupplierStanding } from '../../core/models/scorecard';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../shared/forms/error-message';
 import { collapseSpaces } from '../../shared/forms/normalise';
+import { StatusBadge } from '../../shared/ui/status-badge';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { SUPPLIER_DIALOG_SIZE, SupplierDialog, SupplierDialogData } from './supplier-dialog';
 
 import { Skeleton } from '../../shared/ui/skeleton';
 import { SearchField } from '../../shared/ui/search-field';
 import { onLiveChange } from '../../core/live/live-changes';
-type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Paginated<SupplierListItem> };
+type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: SupplierPage };
+interface Query { readonly search: string; readonly page: number; readonly standing: SupplierStanding | null; }
+
+/** Only the two labels with a filter button. */
+const standingOf = (value: string | null): SupplierStanding | null => (value === 'at_risk' || value === 'attention' ? value : null);
 
 @Component({
   selector: 'hs-suppliers-list',
   imports: [DatePipe, Skeleton, SearchField,
     ReactiveFormsModule, RouterLink, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatPaginatorModule, MatTableModule, EmptyState,
+    MatChipsModule, MatPaginatorModule, MatTableModule, EmptyState, StatusBadge,
   ],
   template: `
     <header class="hs-list-head">
@@ -45,6 +52,13 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
     </header>
 
     @let s = state();
+    @if (counts(); as n) {
+      <mat-chip-listbox class="filters" aria-label="Filter suppliers" [value]="query().standing ?? 'all'" (change)="setStanding($event.value)" data-test="standing-filter">
+        <mat-chip-option value="all">All</mat-chip-option>
+        <mat-chip-option value="at_risk">At risk ({{ n.at_risk }})</mat-chip-option>
+        <mat-chip-option value="attention">Needs attention ({{ n.attention }})</mat-chip-option>
+      </mat-chip-listbox>
+    }
     @if (s.kind === 'loading') {
       <hs-skeleton kind="table" label="Loading suppliers" />
     } @else if (s.kind === 'error') {
@@ -52,13 +66,20 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
         <p role="alert">We couldn't load your suppliers.</p>
         <button mat-stroked-button type="button" class="btn" (click)="load()" data-test="retry">Try again</button>
       </mat-card-content></mat-card>
-    } @else if (s.page.meta.total === 0 && !query().search) {
+    } @else if (s.page.meta.total === 0 && !query().search && !query().standing) {
       <hs-empty-state icon="truck" heading="Add your first supplier" text="Record who supplies your ingredients, so certificates can be requested from them.">
         <button mat-flat-button type="button" class="btn" (click)="add()">Add supplier</button>
       </hs-empty-state>
     } @else if (s.page.meta.total === 0) {
-      <p class="muted" role="status">No suppliers match "{{ query().search }}".
-        <button mat-button type="button" class="btn" (click)="search.setValue('')">Clear search</button></p>
+      <p class="muted" role="status">
+        @if (query().search) {
+          No suppliers match "{{ query().search }}"{{ query().standing ? ' with this label' : '' }}.
+          <button mat-button type="button" class="btn" (click)="search.setValue('')">Clear search</button>
+        } @else {
+          No suppliers with this label now.
+          <button mat-button type="button" class="btn" (click)="setStanding('all')">Show all</button>
+        }
+      </p>
     } @else {
       <mat-card appearance="outlined" class="hs-card table-card">
         <table mat-table [dataSource]="s.page.data" class="hs-responsive-table">
@@ -71,6 +92,15 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
             <th mat-header-cell *matHeaderCellDef scope="col">Supplier</th>
             <td mat-cell *matCellDef="let supplier" class="hs-cell--primary">
               <a [routerLink]="['/suppliers', supplier.id]" class="row-link" data-test="supplier-link">{{ supplier.name }}</a>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="standing">
+            <th mat-header-cell *matHeaderCellDef scope="col">Scorecard</th>
+            <td mat-cell *matCellDef="let supplier" data-label="Scorecard" class="standing" [attr.data-test]="'standing-' + supplier.id">
+              @if (supplier.standing; as standing) {
+                @let view = viewOf(standing.status);
+                @if (view.colour) { <hs-status-badge [status]="view.colour" [label]="view.label" [detail]="standing.reason" /> } @else { <span class="subtle">{{ view.label }}</span> }
+              }
             </td>
           </ng-container>
           <ng-container matColumnDef="country">
@@ -106,6 +136,9 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
   styles: `
     :host { display: grid; gap: var(--space-4); }
     .btn { min-height: var(--touch-target); }
+    .filters mat-chip-option { --mat-chip-container-height: var(--touch-target); } /* touch targets */
+    .standing { max-width: 20rem; padding-block: var(--space-2); }
+    @media (min-width: 768px) and (max-width: 1199px) { td, th { padding-inline: var(--space-2); } } /* all columns fit on a tablet */
     .table-card { overflow: hidden; }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
     .added { width: 9rem; white-space: nowrap; color: var(--color-text-muted); }
@@ -114,6 +147,8 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Pa
       .mat-mdc-row { position: relative; }
       td.edit { position: absolute; top: var(--space-4); right: var(--space-2); width: auto; padding: 0; }
       .added { width: auto; }
+      .standing { max-width: none; padding-block: 0; }
+      .standing hs-status-badge { flex: 1; min-width: 0; justify-items: end; text-align: end; }
       .hs-cell--primary { order: -1; padding-inline-end: var(--space-12); }
     }
     .load-error { display: grid; gap: var(--space-3); justify-items: start; }
@@ -129,9 +164,12 @@ export class SuppliersList implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private opening = false;
 
-  protected readonly columns = ['added', 'name', 'country', 'ingredients', 'edit'];
+  protected readonly columns = ['added', 'name', 'standing', 'country', 'ingredients', 'edit'];
   protected readonly search = new FormControl('', { nonNullable: true });
-  protected readonly query = signal({ search: '', page: 1 });
+  protected readonly query = signal<Query>({ search: '', page: 1, standing: null });
+  protected readonly viewOf = (status: SupplierStanding): (typeof STANDINGS)[SupplierStanding] => STANDINGS[status];
+  /** Kept while the next page loads, so the filter does not jump away. */
+  protected readonly counts = signal<SupplierPage['standings'] | null>(null);
   protected readonly state = signal<State>({ kind: 'loading' });
   protected readonly liveRefresh = onLiveChange(() => void this.load(true));
   /** Only the newest request may update the list (a slow older reply must not overwrite a newer one). */
@@ -143,14 +181,14 @@ export class SuppliersList implements OnInit {
       map((value) => collapseSpaces(value)),
       distinctUntilChanged(),
       takeUntilDestroyed(),
-    ).subscribe((search) => this.go({ search, page: 1 }));
+    ).subscribe((search) => this.go({ ...this.query(), search, page: 1 }));
   }
 
   ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
     const page = Number(params.get('page'));
     const search = collapseSpaces(params.get('search') ?? '').slice(0, 100);
-    this.query.set({ search, page: Number.isInteger(page) && page > 0 ? page : 1 });
+    this.query.set({ search, page: Number.isInteger(page) && page > 0 ? page : 1, standing: standingOf(params.get('standing')) });
     this.search.setValue(search, { emitEvent: false });
     void this.load();
   }
@@ -162,16 +200,21 @@ export class SuppliersList implements OnInit {
       this.state.set({ kind: 'loading' });
     }
     try {
-      const { search, page } = this.query();
-      const result = await firstValueFrom(this.api.list(search, page));
+      const { search, page, standing } = this.query();
+      const result = await firstValueFrom(this.api.list(search, page, standing));
       if (request === this.latestRequest) {
         this.state.set({ kind: 'ready', page: result });
+        this.counts.set(result.standings ?? null);
       }
     } catch {
       if (request === this.latestRequest && !(silent && this.state().kind === 'ready')) {
         this.state.set({ kind: 'error' });
       }
     }
+  }
+
+  protected setStanding(value: string | undefined): void {
+    this.go({ ...this.query(), page: 1, standing: standingOf(value ?? null) });
   }
 
   protected onPage(event: PageEvent): void {
@@ -207,11 +250,11 @@ export class SuppliersList implements OnInit {
     }
   }
 
-  private go(query: { search: string; page: number }): void {
+  private go(query: Query): void {
     this.query.set(query);
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { search: query.search || null, page: query.page > 1 ? query.page : null },
+      queryParams: { search: query.search || null, page: query.page > 1 ? query.page : null, standing: query.standing },
       replaceUrl: true,
     });
     void this.load();
