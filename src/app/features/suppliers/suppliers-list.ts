@@ -31,7 +31,7 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; page: Su
 interface Query { readonly search: string; readonly page: number; readonly standing: SupplierStanding | null; }
 
 /** Only the two labels with a filter button. */
-const standingOf = (value: string | null): SupplierStanding | null => (value === 'at_risk' || value === 'missing' || value === 'attention' ? value : null);
+const standingOf = (value: string | null): SupplierStanding | null => (value === 'at_risk' || value === 'missing' || value === 'some_markets' || value === 'attention' ? value : null);
 
 @Component({
   selector: 'hs-suppliers-list',
@@ -59,6 +59,7 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
         <mat-chip-option value="all">All</mat-chip-option>
         <mat-chip-option value="at_risk">At risk ({{ n.at_risk }})</mat-chip-option>
         <mat-chip-option value="missing">Certificate needed ({{ n.missing }})</mat-chip-option>
+        <mat-chip-option value="some_markets">Some markets only ({{ n.some_markets ?? 0 }})</mat-chip-option>
         <mat-chip-option value="attention">Needs attention ({{ n.attention }})</mat-chip-option>
       </mat-chip-listbox>
     }
@@ -103,7 +104,7 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
               @if (supplier.standing; as standing) {
                 @let view = viewOf(standing.status);
                 <span class="standing__row">
-                  @if (view.colour) { <hs-status-badge [status]="view.colour" [label]="view.label" /> } @else { <span class="subtle">{{ view.label }}</span> }
+                  @if (view.colour) { <hs-status-badge [status]="view.colour" [label]="view.short ?? view.label" /> } @else { <span class="subtle">{{ view.label }}</span> }
                   @if (standing.reason) { <span class="standing__reason" [title]="standing.reason">{{ standing.reason }}</span> }
                 </span>
               }

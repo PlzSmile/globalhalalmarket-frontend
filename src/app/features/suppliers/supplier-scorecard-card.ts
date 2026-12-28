@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,7 +13,7 @@ const CHECK_REASON = /^\d+ answers? to check$/;
 /** 26 Dec 2026 (approved by Bilal): how this supplier is doing. Only the customer sees it, never the supplier. */
 @Component({
   selector: 'hs-supplier-scorecard-card',
-  imports: [MatButtonModule, MatCardModule, MatIconModule, StatusBadge],
+  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, StatusBadge],
   template: `
     @let c = scorecard();
     <mat-card appearance="outlined" class="hs-card" data-test="supplier-scorecard">
@@ -34,6 +35,17 @@ const CHECK_REASON = /^\d+ answers? to check$/;
           </ul>
         } @else if (!c.answers_to_check) {
           <p class="line muted">{{ c.standing === 'good' ? 'Nothing to do for this supplier now.' : 'Add the ingredients it supplies to see how it is doing.' }}</p>
+        }
+        @if (notAccepted()) {
+          <!-- 28 Dec 2026 (Bilal): a market nobody sells to should not worry anyone: say where to untick it. -->
+          <div class="markets" data-test="refused-products">
+            @if (c.refused_products?.length) {
+              <p>Sold there: @for (product of c.refused_products; track product.id; let last = $last) {<a [routerLink]="['/products', product.id]">{{ product.name }}</a>{{ last ? '' : ', ' }}}@if (moreProducts(); as more) { and {{ more }} more}.</p>
+              <p class="muted">Not selling there? Open the product, press Edit and untick the market.</p>
+            } @else {
+              <p class="muted">Not selling there? Untick the market in <a routerLink="/settings" [queryParams]="{ tab: 'markets' }">Settings › Markets</a>.</p>
+            }
+          </div>
         }
         @if (c.certificates.waiting; as waiting) { <p class="line muted"><mat-icon svgIcon="clock" aria-hidden="true" /><span>{{ waiting }} waiting for your review</span></p> }
         @if (reply(); as text) { <p class="line muted"><mat-icon svgIcon="mail" aria-hidden="true" /><span>Usually replies in {{ text }}</span></p> }
@@ -62,6 +74,8 @@ const CHECK_REASON = /^\d+ answers? to check$/;
     .line span { min-width: 0; }
     .line mat-icon { flex: none; width: 20px; height: 20px; }
     .line__alert { color: var(--color-warning-fg); }
+    .markets { display: grid; gap: var(--space-1); }
+    .markets p { margin: 0; overflow-wrap: anywhere; }
     .follow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
     .btn { min-height: var(--touch-target); }
   `,
@@ -76,6 +90,8 @@ export class SupplierScorecardCard {
   private readonly allReasons = computed(() => this.scorecard().reasons.filter((reason) => !CHECK_REASON.test(reason)));
   protected readonly reasons = computed(() => this.allReasons().slice(0, SHOWN));
   protected readonly hidden = computed(() => Math.max(0, this.allReasons().length - SHOWN));
+  protected readonly notAccepted = computed(() => this.allReasons().some((reason) => reason.includes(' not accepted in ')));
+  protected readonly moreProducts = computed(() => (this.scorecard().refused_products_count ?? 0) - (this.scorecard().refused_products?.length ?? 0));
   protected readonly counts = computed(() => {
     const c = this.scorecard().certificates;
     return [

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { SupplierScorecardCard } from './supplier-scorecard-card';
 import { SupplierScorecard } from '../../core/models/scorecard';
 import { SCORECARD } from '../../../testing/scorecard';
@@ -11,6 +12,8 @@ function render(scorecard: SupplierScorecard) {
 }
 
 describe('SupplierScorecardCard', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+
   it('shows the label, why, the certificates and the usual reply time', () => {
     const { el } = render(SCORECARD);
     expect(el.textContent).toContain('Needs attention');
@@ -35,6 +38,19 @@ describe('SupplierScorecardCard', () => {
   it('names three reasons and counts the rest', () => {
     const { el } = render({ ...SCORECARD, standing: 'at_risk', reasons: ['a1', 'b2', 'c3', 'd4', 'e5'] });
     expect([...el.querySelectorAll('[data-test="scorecard-reasons"] li')].map((li) => li.textContent?.trim())).toEqual(['a1', 'b2', 'c3', 'and 2 more']);
+  });
+
+  it('says which products are sold in a market that does not accept the certifier (28 Dec 2026)', () => {
+    const { el } = render({ ...SCORECARD, standing: 'some_markets', reasons: ['Halal Certifier not accepted in Malaysia and UAE'], refused_products: [{ id: 3, name: 'Beef Burgers' }, { id: 4, name: 'Stock Cubes' }], refused_products_count: 6 });
+    expect(el.textContent).toContain('Not accepted in some markets');
+    const box = el.querySelector('[data-test="refused-products"]');
+    expect(box?.textContent).toContain('Sold there: Beef Burgers, Stock Cubes and 4 more.');
+    expect(box?.querySelector('a')?.getAttribute('href')).toBe('/products/3');
+  });
+
+  it('points to the company markets when the ingredient is in no product', () => {
+    const { el } = render({ ...SCORECARD, standing: 'some_markets', reasons: ['Halal Certifier not accepted in UAE'], refused_products: [], refused_products_count: 0 });
+    expect(el.querySelector('[data-test="refused-products"] a')?.getAttribute('href')).toBe('/settings?tab=markets');
   });
 
   it('does not judge a new supplier and shows no reply time yet', () => {

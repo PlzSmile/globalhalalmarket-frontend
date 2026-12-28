@@ -49,7 +49,7 @@ describe('SuppliersList', () => {
   });
 
   it('shows the scorecard label and filters by it (26 Dec 2026)', async () => {
-    const rows = { ...page([{ ...ACME, ingredient_names: ['A', 'B', 'C', 'D'], ingredients_count: 4, standing: { status: 'at_risk', reason: 'Certificate expired on 1 Dec 2026' } }]), standings: { at_risk: 1, missing: 3, attention: 2 }, follow_ups: 4 };
+    const rows = { ...page([{ ...ACME, ingredient_names: ['A', 'B', 'C', 'D'], ingredients_count: 4, standing: { status: 'at_risk', reason: 'Certificate expired on 1 Dec 2026' } }]), standings: { at_risk: 1, missing: 3, some_markets: 4, attention: 2 }, follow_ups: 4 };
     const list = vi.fn(() => of(rows));
     const { fixture, el, navigate } = setup(list, { search: 'acm', page: '2' });
     await settle(fixture);
@@ -59,8 +59,8 @@ describe('SuppliersList', () => {
     expect([...el.querySelectorAll('td.ingredients .hs-tag')].map((t) => t.textContent?.trim()), 'two names and the rest as a number').toEqual(['A', 'B', '+2']);
     expect(el.querySelector('.standing__reason')?.getAttribute('title'), 'the whole reason on hover').toBe('Certificate expired on 1 Dec 2026');
     const chips = [...el.querySelectorAll<HTMLElement>('mat-chip-option')];
-    expect(chips.map((c) => c.textContent?.trim())).toEqual(['All', 'At risk (1)', 'Certificate needed (3)', 'Needs attention (2)']);
-    chips[3].querySelector('button')!.click();
+    expect(chips.map((c) => c.textContent?.trim())).toEqual(['All', 'At risk (1)', 'Certificate needed (3)', 'Some markets only (4)', 'Needs attention (2)']);
+    chips[4].querySelector('button')!.click();
     await settle(fixture);
     expect(list).toHaveBeenLastCalledWith('acm', 1, 'attention');
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { search: 'acm', page: null, standing: 'attention' } }));
