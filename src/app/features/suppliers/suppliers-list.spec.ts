@@ -57,6 +57,10 @@ describe('SuppliersList', () => {
     expect(el.querySelector('[data-test="standing-5"]')?.textContent).toContain('Certificate expired on 1 Dec 2026');
     expect(el.querySelector('[data-test="follow-ups-link"]')?.textContent).toBe('Follow-ups (4)');
     expect([...el.querySelectorAll('td.ingredients .hs-tag')].map((t) => t.textContent?.trim()), 'two names and the rest as a number').toEqual(['A', 'B', '+2']);
+    const more = el.querySelector('[data-test="more-ingredients"]') as HTMLElement;
+    more.dispatchEvent(new Event('mouseenter'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.querySelector('.mat-mdc-tooltip')?.textContent?.trim(), 'the mouse on +2 names the others').toBe('C, D');
     expect(el.querySelector('.standing__reason')?.getAttribute('title'), 'the whole reason on hover').toBe('Certificate expired on 1 Dec 2026');
     const chips = [...el.querySelectorAll<HTMLElement>('mat-chip-option')];
     expect(chips.map((c) => c.textContent?.trim())).toEqual(['All', 'At risk (1)', 'Certificate needed (3)', 'Some markets only (4)', 'Needs attention (2)']);

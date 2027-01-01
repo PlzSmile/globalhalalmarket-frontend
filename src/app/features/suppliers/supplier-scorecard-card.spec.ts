@@ -41,16 +41,32 @@ describe('SupplierScorecardCard', () => {
   });
 
   it('says which products are sold in a market that does not accept the certifier (28 Dec 2026)', () => {
-    const { el } = render({ ...SCORECARD, standing: 'some_markets', reasons: ['Halal Certifier not accepted in Malaysia and UAE'], refused_products: [{ id: 3, name: 'Beef Burgers' }, { id: 4, name: 'Stock Cubes' }], refused_products_count: 6 });
+    const { fixture, el } = render({ ...SCORECARD, standing: 'some_markets', reasons: ['Halal Certifier not accepted in Malaysia and UAE'], refused_products: [{ id: 3, name: 'Beef Burgers' }, { id: 4, name: 'Stock Cubes' }], refused_products_count: 6 });
     expect(el.textContent).toContain('Not accepted in some markets');
+    expect(el.textContent, 'only on the icon').not.toContain('Halal Certifier not accepted in');
+    expect(el.querySelector('[data-test="refused-products"]')).toBeNull();
+    const icon = el.querySelector('[data-test="markets-info"]') as HTMLButtonElement;
+    expect(icon.getAttribute('aria-label')).toContain('Halal Certifier not accepted in Malaysia and UAE');
+    icon.click();
+    fixture.detectChanges();
     const box = el.querySelector('[data-test="refused-products"]');
     expect(box?.textContent).toContain('Sold there: Beef Burgers, Stock Cubes and 4 more.');
     expect(box?.querySelector('a')?.getAttribute('href')).toBe('/products/3');
   });
 
   it('points to the company markets when the ingredient is in no product', () => {
-    const { el } = render({ ...SCORECARD, standing: 'some_markets', reasons: ['Halal Certifier not accepted in UAE'], refused_products: [], refused_products_count: 0 });
+    const { fixture, el } = render({ ...SCORECARD, standing: 'some_markets', reasons: ['Halal Certifier not accepted in UAE'], refused_products: [], refused_products_count: 0 });
+    (el.querySelector('[data-test="markets-info"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
     expect(el.querySelector('[data-test="refused-products"] a')?.getAttribute('href')).toBe('/settings?tab=markets');
+  });
+
+  it('keeps every other reason in view, also beside the icon', () => {
+    const { el } = render({ ...SCORECARD, standing: 'some_markets', reasons: ['Halal Certifier not accepted in UAE', 'Certificate expires on 3 Feb 2027'] });
+    expect([...el.querySelectorAll('[data-test="scorecard-reasons"] li')].map((li) => li.textContent?.trim())).toEqual(['Certificate expires on 3 Feb 2027']);
+    const red = render({ ...SCORECARD, standing: 'at_risk', reasons: ['Certificate expired', 'Halal Certifier not accepted in UAE'] }).el;
+    expect([...red.querySelectorAll('[data-test="scorecard-reasons"] li')].map((li) => li.textContent?.trim()), 'the same for every label').toEqual(['Certificate expired']);
+    expect(red.querySelector('[data-test="markets-info"]')?.getAttribute('aria-label')).toContain('Halal Certifier not accepted in UAE');
   });
 
   it('does not judge a new supplier and shows no reply time yet', () => {

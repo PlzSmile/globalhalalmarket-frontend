@@ -14,6 +14,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { SuppliersApi } from '../../core/api/suppliers-api';
 import { SupplierDetail, SupplierListItem, SupplierPage } from '../../core/models/catalogue';
 import { STANDINGS, SupplierStanding } from '../../core/models/scorecard';
@@ -37,7 +38,7 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
   selector: 'hs-suppliers-list',
   imports: [DatePipe, Skeleton, SearchField,
     ReactiveFormsModule, RouterLink, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatChipsModule, MatPaginatorModule, MatTableModule, EmptyState, StatusBadge,
+    MatChipsModule, MatPaginatorModule, MatTableModule, MatTooltipModule, EmptyState, StatusBadge,
   ],
   template: `
     <header class="hs-list-head">
@@ -122,7 +123,11 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
                 @for (name of names; track $index) { <span class="hs-tag" [title]="name">{{ name }}</span> }
                 @let shown = names.length;
                 @if (supplier.ingredients_count === 0) { <span class="subtle">None yet</span> }
-                @else if (supplier.ingredients_count > shown) { <span class="hs-tag hs-tag--count">{{ shown ? '+' + (supplier.ingredients_count - shown) : supplier.ingredients_count }}</span> }
+                @else if (supplier.ingredients_count > shown) {
+                  <!-- 1 Jan 2027 (Bilal): the mouse on +1 (or Tab, or a long press on a phone) names the others. -->
+                  @let others = otherIngredients(supplier, shown);
+                  <span class="hs-tag hs-tag--count more" tabindex="0" [matTooltip]="others" matTooltipPosition="above" [matTooltipDisabled]="!others" data-test="more-ingredients">{{ shown ? '+' + (supplier.ingredients_count - shown) : supplier.ingredients_count }}</span>
+                }
               </span>
             </td>
           </ng-container>
@@ -163,6 +168,7 @@ const standingOf = (value: string | null): SupplierStanding | null => (value ===
       .standing__reason { -webkit-line-clamp: 2; }
     }
     .table-card { overflow: hidden; }
+    .more { cursor: help; }
     .row-link { display: inline-flex; align-items: center; min-height: var(--touch-target); font-weight: var(--weight-semibold); }
     .added { white-space: nowrap; color: var(--color-text-muted); }
     @media (min-width: 1200px) { .added { width: 7.5rem; } }
@@ -191,6 +197,12 @@ export class SuppliersList implements OnInit {
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly query = signal<Query>({ search: '', page: 1, standing: null });
   protected readonly viewOf = (status: SupplierStanding): (typeof STANDINGS)[SupplierStanding] => STANDINGS[status];
+  /** "Halal beef extract, Onion and 3 more": the ingredients behind the +1. The server sends the first 30 names. */
+  protected otherIngredients(supplier: SupplierListItem, shown: number): string {
+    const names = (supplier.ingredient_names ?? []).slice(shown);
+    const unnamed = supplier.ingredients_count - shown - names.length;
+    return names.length ? names.join(', ') + (unnamed > 0 ? ` and ${unnamed} more` : '') : '';
+  }
   /** Kept while the next page loads, so the filter does not jump away. */
   protected readonly followUps = signal(0);
   protected readonly counts = signal<SupplierPage['standings'] | null>(null);
